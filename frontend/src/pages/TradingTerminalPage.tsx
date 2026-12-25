@@ -264,9 +264,9 @@ export const TradingTerminalPage: React.FC = () => {
                 <span className="tabular-nums text-slate-200">{formatINR(summary?.availableCash)}</span>
               </div>
               <div className="flex justify-between text-slate-400">
-                <span>Est. Value ({selected?.currency})</span>
+                <span>Est. Value{selected ? ` (${selected.currency})` : ''}</span>
                 <span className="tabular-nums text-slate-200">
-                  {formatPrice((Number(qty) || 0) * Number(orderType === 'LIMIT' ? limitPrice : selected?.lastPrice || 0), selected?.currency)}
+                  {selected ? formatPrice((Number(qty) || 0) * Number(orderType === 'LIMIT' ? limitPrice : selected.lastPrice || 0), selected.currency) : '—'}
                 </span>
               </div>
             </div>

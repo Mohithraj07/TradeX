@@ -33,7 +33,10 @@
 - Frontend build (`npm run build`): **PASS** (`tsc -b && vite build`, 849 ms).
 - Live provider checks: Coinbase public spot (`PASS`), Frankfurter `api.frankfurter.dev/v1` (`PASS`, updated from `301` redirect).
 - Docker Compose live stack (`./scripts/start.sh`): **PASS** — PostgreSQL `5435:5432` (healthy, Flyway v2 applied), Redis `6381:6379` (healthy), Backend `8081:8081` (`{"status":"UP"}`, Swagger HTTP `200`), Frontend `3001:80` (HTTP `200`). Existing `womens-saferoute` containers untouched.
-- Reports: [TRADEX_AUDIT_REPORT.md](artifacts/final/TRADEX_AUDIT_REPORT.md) and [TRADEX_ACCEPTANCE_REPORT.md](artifacts/final/TRADEX_ACCEPTANCE_REPORT.md).
+- Live PostgreSQL-backed API, ledger & multi-user isolation suite: **22/22 PASS** (including live Coinbase `BTC` quote and `SIMULATED` equity verification).
+- Chrome real-browser acceptance: **PASS** — P0 `GET /api/v1/instruments` PostgreSQL `bytea` 500 error caught, fixed, rebuilt, and retested. Full `MARKET BUY` → `MARKET SELL` → `LIMIT BUY` → `CANCEL`, Holdings P&L, Dashboard Gainers/Losers, Markets, Watchlists, Heatmap, Risk Calculator, Replay Simulator, and mobile drawer verified with **0 console errors / 0 HTTP 4xx/5xx across 44 requests**.
+- Live FX refresh verified: `USD/INR = 92.89` (`FRANKFURTER_ECB`, `LIVE`).
+- Reports: [TRADEX_AUDIT_REPORT.md](artifacts/final/TRADEX_AUDIT_REPORT.md), [TRADEX_ACCEPTANCE_REPORT.md](artifacts/final/TRADEX_ACCEPTANCE_REPORT.md), and [TRADEX_BROWSER_ACCEPTANCE_REPORT.md](artifacts/final/TRADEX_BROWSER_ACCEPTANCE_REPORT.md).
 
 ## Known Limitations (Free-Only Constraints)
 

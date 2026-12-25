@@ -30,8 +30,22 @@ public class InstrumentController {
             @RequestParam(required = false) String exchange,
             @RequestParam(required = false) String assetClass,
             @RequestParam(required = false) String q) {
-        List<Instrument> items = instrumentRepository.search(
-                blankToNull(q), blankToNull(exchange), blankToNull(assetClass));
+        String exFilter = blankToNull(exchange);
+        String acFilter = blankToNull(assetClass);
+        String qFilter = blankToNull(q);
+
+        // Null-safe filtering avoids PostgreSQL untyped NULL bytea error with UPPER(:param)
+        List<Instrument> items = instrumentRepository.findAll().stream()
+                .filter(i -> exFilter == null || i.getExchangeCode().equalsIgnoreCase(exFilter))
+                .filter(i -> acFilter == null || i.getAssetClassCode().equalsIgnoreCase(acFilter))
+                .filter(i -> qFilter == null
+                        || i.getSymbol().toLowerCase().contains(qFilter.toLowerCase())
+                        || i.getDisplayName().toLowerCase().contains(qFilter.toLowerCase()))
+                .sorted(Comparator.comparing(Instrument::isIndex).reversed()
+                        .thenComparing(Instrument::getExchangeCode)
+                        .thenComparing(Instrument::getSymbol))
+                .toList();
+
         Map<UUID, MarketQuote> quoteMap = quoteRepository.findAll().stream()
                 .collect(Collectors.toMap(MarketQuote::getInstrumentId, Function.identity(), (a, b) -> a));
 

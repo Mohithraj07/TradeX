@@ -14,6 +14,7 @@ interface LearningModule {
 export const LearningPage: React.FC = () => {
   const [modules, setModules] = useState<LearningModule[]>([]);
   const [selected, setSelected] = useState<LearningModule | null>(null);
+  const [completedIds, setCompletedIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     apiRequest<LearningModule[]>('/learning/modules').then((m) => {
@@ -27,6 +28,7 @@ export const LearningPage: React.FC = () => {
       method: 'POST',
       body: JSON.stringify({ moduleId: id, progressPct: 100 }),
     });
+    setCompletedIds((prev) => ({ ...prev, [id]: true }));
   };
 
   return (
@@ -53,8 +55,9 @@ export const LearningPage: React.FC = () => {
                   <h2 className="text-base font-bold text-slate-100">{selected.title}</h2>
                   <p className="text-xs text-slate-400 mt-1">{selected.summary}</p>
                 </div>
-                <button onClick={() => markComplete(selected.id)} className="px-3 py-1.5 rounded bg-emerald-500 text-slate-950 font-semibold text-xs shrink-0">
-                  Mark Complete
+                <button onClick={() => markComplete(selected.id)}
+                  className={`px-3 py-1.5 rounded font-semibold text-xs shrink-0 ${completedIds[selected.id] ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300' : 'bg-emerald-500 text-slate-950'}`}>
+                  {completedIds[selected.id] ? 'Completed ✓' : 'Mark Complete'}
                 </button>
               </div>
               <pre className="whitespace-pre-wrap font-sans text-xs text-slate-300 leading-relaxed border-t border-slate-800 pt-3">

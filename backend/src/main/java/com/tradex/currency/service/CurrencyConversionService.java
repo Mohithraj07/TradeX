@@ -2,7 +2,9 @@ package com.tradex.currency.service;
 
 import com.tradex.currency.entity.FxRate;
 import com.tradex.currency.repository.FxRateRepository;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -49,6 +51,8 @@ public class CurrencyConversionService {
         return fxRateRepository.findAll();
     }
 
+    @PostConstruct
+    @Scheduled(fixedDelayString = "${tradex.providers.fx.poll-interval-ms:3600000}", initialDelay = 60000)
     @SuppressWarnings("unchecked")
     public void refreshUsdInrFromFrankfurter() {
         if (!fxEnabled) return;

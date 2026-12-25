@@ -60,9 +60,12 @@ export const LoginPage: React.FC = () => {
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Email or Username</label>
+            <label htmlFor="login-email" className="block text-xs text-slate-400 mb-1">Email or Username</label>
             <input
+              id="login-email"
+              name="emailOrUsername"
               type="text"
+              autoComplete="username"
               required
               value={emailOrUsername}
               onChange={(e) => setEmailOrUsername(e.target.value)}
@@ -71,9 +74,12 @@ export const LoginPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Password</label>
+            <label htmlFor="login-password" className="block text-xs text-slate-400 mb-1">Password</label>
             <input
+              id="login-password"
+              name="password"
               type="password"
+              autoComplete="current-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}

@@ -77,7 +77,9 @@ export const DashboardPage: React.FC = () => {
                   {st.status}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-500 mt-1 tabular-nums">{st.localTime?.slice(0, 8)} • {st.timezone}</div>
+              <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                {code === 'CRYPTO' ? '24/7 UTC' : `${st.localTime?.slice(0, 8)} • ${st.timezone}`}
+              </div>
             </div>
           ))}
         </div>

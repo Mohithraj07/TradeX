@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.5 — 2026-12-25 (Real Chrome Browser Acceptance & P0 PostgreSQL Fix)
+- **P0 Fix**: Fixed HTTP `500` on `GET /api/v1/instruments` in PostgreSQL (`ERROR: function upper(bytea) does not exist`) by replacing untyped nullable JPQL `UPPER(:param)` with null-safe Java filtering in `InstrumentController`.
+- **FX Live Refresh**: Added `@PostConstruct` + `@Scheduled` to `CurrencyConversionService.refreshUsdInrFromFrankfurter()` (verified live `USD/INR: 92.89` from `FRANKFURTER_ECB`).
+- **UI/UX Fixes**: Fixed truncated CRYPTO session label (`24/7 UTC`), empty `Est. Value ()` parens, `"Completed ✓"` state on Learning Centre, accessible form labels/`autoComplete` on LoginPage, and added a responsive mobile navigation drawer (`390x844`).
+- **Verification**: Full Chrome E2E acceptance test **PASS** (0 console errors, 0 HTTP 4xx/5xx across 44 retest requests); verified `MARKET BUY`, `MARKET SELL`, `LIMIT BUY`, `Cancel`, Holdings P&L, Dashboard Gainers/Losers, Markets, Watchlists, Heatmap, Risk Calculator, Replay Simulator, and mobile drawer.
+
+## 1.0.4 — 2026-12-25 (Live Stack API & Security Verification)
+- Verified **22/22 live PostgreSQL-backed API, financial ledger, and multi-user isolation checks** against running TradeX Docker stack (`localhost:8081`).
+- Confirmed live `COINBASE_PUBLIC_SPOT` `BTC` price feed (`LIVE`) and honest `SIMULATED` equity labels.
+- Identified minor gap: `CurrencyConversionService.refreshUsdInrFromFrankfurter()` needs a `@Scheduled`/`@PostConstruct` trigger to automatically refresh `USD/INR` from `SIMULATED_BASELINE`.
+- Documented Chrome remote debugging blocker and full results in `artifacts/final/TRADEX_BROWSER_ACCEPTANCE_REPORT.md`.
+
 ## 1.0.3 — 2026-12-25 (Docker Port Conflict Fix & Full Stack Verification)
 - **Port Remapping**: Updated PostgreSQL host port from `5434` → `5435` (`5435:5432`) and Redis host port from `6380` → `6381` (`6381:6379`) across `infrastructure/docker-compose.yml`, `.env`, `.env.example`, `backend/src/main/resources/application.yml`, `scripts/start.sh`, `scripts/stop.sh`, and `README.md`.
 - **Reliable Env Loading**: Updated `scripts/start.sh` and `scripts/stop.sh` to explicitly pass `--env-file "$ROOT_DIR/.env" -f "$COMPOSE_FILE"` and auto-detect `/Applications/Docker.app/Contents/Resources/bin/docker`.

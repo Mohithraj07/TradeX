@@ -21,6 +21,8 @@ import {
   Sun,
   Moon,
   ShieldCheck,
+  Menu,
+  X,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { apiRequest } from '../../services/api';
@@ -57,6 +59,7 @@ export const AppShell: React.FC = () => {
   const { user, clearAuth, theme, toggleTheme } = useAuthStore();
   const navigate = useNavigate();
   const [indices, setIndices] = useState<IndexQuote[]>([]);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -136,11 +139,53 @@ export const AppShell: React.FC = () => {
         </div>
       </aside>
 
+      {/* Mobile Drawer Navigation */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex">
+          <div className="w-64 bg-slate-950 border-r border-slate-800 flex flex-col h-full">
+            <div className="flex h-14 items-center justify-between px-4 border-b border-slate-800">
+              <span className="font-semibold text-sm text-emerald-400">TradeX</span>
+              <button onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation menu" className="text-slate-400 hover:text-slate-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
+              {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/'}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors ${
+                      isActive
+                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
+                        : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200 border border-transparent'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{label}</span>
+                </NavLink>
+              ))}
+            </nav>
+          </div>
+          <div className="flex-1 bg-black/60" onClick={() => setMobileMenuOpen(false)} />
+        </div>
+      )}
+
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Ticker Bar */}
-        <header className="h-14 shrink-0 flex items-center justify-between px-4 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur gap-4">
-          <div className="flex items-center gap-4 overflow-x-auto no-scrollbar">
+        <header className="h-14 shrink-0 flex items-center justify-between px-3 md:px-4 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur gap-3">
+          <button
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            className="md:hidden p-1.5 rounded bg-slate-900 border border-slate-800 text-slate-300 shrink-0"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+          <div className="flex items-center gap-4 overflow-x-auto no-scrollbar min-w-0">
             {indices.map((idx) => {
               const up = Number(idx.changePercent) >= 0;
               return (
