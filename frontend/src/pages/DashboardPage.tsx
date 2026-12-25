@@ -76,7 +76,7 @@ export const DashboardPage: React.FC = () => {
       {/* Market Sessions */}
       <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
         <div className="text-xs font-semibold text-slate-300 mb-3">Global Market Sessions</div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
           {Object.entries(marketStatus).map(([code, st]) => (
             <div key={code} className="rounded-md border border-slate-800 bg-slate-950 p-2.5">
               <div className="flex items-center justify-between">

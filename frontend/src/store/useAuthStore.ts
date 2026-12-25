@@ -10,8 +10,18 @@ interface AuthState {
   toggleTheme: () => void;
 }
 
+function applyThemeClass(theme: 'dark' | 'light') {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+  document.documentElement.classList.toggle('light', theme === 'light');
+}
+
 const savedToken = typeof window !== 'undefined' ? localStorage.getItem('tradex_access_token') : null;
 const savedUserRaw = typeof window !== 'undefined' ? localStorage.getItem('tradex_user') : null;
+const savedThemeRaw = typeof window !== 'undefined' ? localStorage.getItem('tradex_theme') : null;
+const initialTheme: 'dark' | 'light' = savedThemeRaw === 'light' ? 'light' : 'dark';
+applyThemeClass(initialTheme);
+
 let savedUser: UserSummary | null = null;
 try {
   if (savedUserRaw) savedUser = JSON.parse(savedUserRaw) as UserSummary;
@@ -22,7 +32,7 @@ try {
 export const useAuthStore = create<AuthState>((set) => ({
   token: savedToken,
   user: savedUser,
-  theme: 'dark',
+  theme: initialTheme,
   setAuth: (token, refreshToken, user) => {
     localStorage.setItem('tradex_access_token', token);
     localStorage.setItem('tradex_refresh_token', refreshToken);
@@ -37,8 +47,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
   toggleTheme: () =>
     set((s) => {
-      const next = s.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.classList.toggle('dark', next === 'dark');
+      const next: 'dark' | 'light' = s.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('tradex_theme', next);
+      applyThemeClass(next);
       return { theme: next };
     }),
 }));

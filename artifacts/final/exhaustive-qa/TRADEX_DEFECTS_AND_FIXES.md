@@ -14,10 +14,10 @@
 - **UX — Missing mobile navigation drawer** → Added slide-over drawer (`390x844` / `360x800`). **Retested: `PASS`**.
 - **A11y — Trading Terminal search input warning** → Added label, `id`, `name`, `type="search"`, `autoComplete="off"`. **Retested: `PASS` (0 console messages)**.
 
-## Open Non-Critical Defects Discovered in Exhaustive QA
+## Defects Discovered in Exhaustive QA — ALL FIXED AND RETESTED
 | ID | Severity | Area | Description | Status |
 |---|---|---|---|---|
-| `DEF-001` | `MEDIUM` | AppShell Theme Toggle | Clicking `Light` changes label to `Dark`, but hardcoded dark Tailwind classes keep UI dark | `FAIL` (Open) |
-| `DEF-002` | `MEDIUM` | Dashboard `768x1024` | `Global Market Sessions` (`sm:grid-cols-5`) clips badges beside open sidebar at `768px` | `FAIL` (Open) |
-| `DEF-003` | `LOW` | Risk Calculator | Displays `₹` symbol even when `NASDAQ` (USD) is selected | `OPEN` |
-| `DEF-004` | `LOW` | Accessibility | Watchlists delete icon lacks `aria-label`; ~6 secondary form fields lack `id`/`name` | `OPEN` |
+| `DEF-001` | `MEDIUM` | AppShell Theme Toggle | Clicking `Light` changed label only; added `html.light` overrides, `localStorage` persistence, and chart theme support | `FIXED AND RETESTED` |
+| `DEF-002` | `MEDIUM` | Dashboard `768x1024` | `Global Market Sessions` clipped badges; changed `sm:grid-cols-5` → `sm:grid-cols-2 lg:grid-cols-5` | `FIXED AND RETESTED` |
+| `DEF-003` | `LOW` | Risk Calculator | Showed `₹` for `NASDAQ`; switched to dynamic `formatPrice(val, currency)` | `FIXED AND RETESTED` |
+| `DEF-004` | `LOW` | Accessibility | Added `aria-label` on Watchlists delete button and `id`/`name`/labels on Markets, Journal, Simulation (`0` console warnings) | `FIXED AND RETESTED` |

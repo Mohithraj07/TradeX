@@ -15,13 +15,13 @@ TradeX underwent a complete source-code inventory, live 60-check PostgreSQL-back
 
 - **Exact UI Interactive Tags Discovered**: **69** (`32` `<button>`, `21` `<input>`, `4` `<select>`, `2` `<textarea>`, `8` `<Link>`, `2` `<NavLink>`)
 - **Exact Individual UI Coverage**: **69 / 69 (100.00%)** individually recorded in [TRADEX_BUTTON_AND_INTERACTION_TEST_MATRIX.csv](TRADEX_BUTTON_AND_INTERACTION_TEST_MATRIX.csv)
-- **PASS Coverage**: **68 / 69 (98.55%)**
-- **FAIL Count**: **1** (`toggleTheme` Dark/Light button flips label without changing dark palette)
+- **PASS + FIXED AND RETESTED Coverage**: **69 / 69 (100.00%)** (`68 PASS`, `1 FIXED AND RETESTED`, `0 FAIL`)
 - **Live API Sweep**: **60 / 60 PASS (100.00%)**
 - **Backend Automated Suite (`mvn -o test`)**: **15 / 15 PASS**
-- **Frontend Automated Suite (`npm test`)**: **14 / 14 PASS**
+- **Frontend Automated Suite (`npm test`)**: **18 / 18 PASS**
 - **Production Build (`npm run build`)**: **PASS**
 - **Global SQL Ledger Reconciliation**: **0 unbalanced groups** across 32 `ledger_entries`
+- **Defect Closure Report**: [TRADEX_QA_DEFECT_CLOSURE_REPORT.md](TRADEX_QA_DEFECT_CLOSURE_REPORT.md) (all 4 defects `DEF-001`–`DEF-004` `FIXED AND RETESTED`, **0 console errors / 0 a11y warnings**)
 
 ---
 

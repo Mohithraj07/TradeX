@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createChart, CandlestickSeries, LineSeries, ColorType, type IChartApi } from 'lightweight-charts';
 import type { CandlePoint } from '../../types';
+import { useAuthStore } from '../../store/useAuthStore';
 
 interface IndicatorPoint {
   time: number;
@@ -26,24 +27,26 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const theme = useAuthStore((s) => s.theme);
 
   useEffect(() => {
     if (!containerRef.current) return;
+    const isLight = theme === 'light';
     const chart = createChart(containerRef.current, {
       height,
       layout: {
-        background: { type: ColorType.Solid, color: '#020617' },
-        textColor: '#94a3b8',
+        background: { type: ColorType.Solid, color: isLight ? '#ffffff' : '#020617' },
+        textColor: isLight ? '#334155' : '#94a3b8',
       },
       grid: {
-        vertLines: { color: '#1e293b' },
-        horzLines: { color: '#1e293b' },
+        vertLines: { color: isLight ? '#e2e8f0' : '#1e293b' },
+        horzLines: { color: isLight ? '#e2e8f0' : '#1e293b' },
       },
       rightPriceScale: {
-        borderColor: '#334155',
+        borderColor: isLight ? '#cbd5e1' : '#334155',
       },
       timeScale: {
-        borderColor: '#334155',
+        borderColor: isLight ? '#cbd5e1' : '#334155',
         timeVisible: true,
       },
     });
@@ -90,7 +93,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
       window.removeEventListener('resize', handleResize);
       chart.remove();
     };
-  }, [candles, sma20, ema12, showSma, showEma, height]);
+  }, [candles, sma20, ema12, showSma, showEma, height, theme]);
 
   return <div ref={containerRef} className="w-full rounded overflow-hidden" />;
 };

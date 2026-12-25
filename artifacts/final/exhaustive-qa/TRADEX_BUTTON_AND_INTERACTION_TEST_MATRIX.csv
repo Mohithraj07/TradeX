@@ -1,5 +1,5 @@
 Test ID,Source File,Line,Element Type,Element Snippet,Action,Expected Result,Actual Result,Status
-UI-001,components/layout/AppShell.tsx,124,button,"<button onClick={toggleTheme} className=""flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-xs b",Interact (button),Expected UI/API state update,Button label flips Light/Dark but UI palette stays hardcoded dark,FAIL
+UI-001,components/layout/AppShell.tsx,124,button,"<button onClick={toggleTheme} className=""flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-xs b",Interact (button),Expected UI/API state update,Button label flips Light/Dark and switches entire palette + chart theme + persists across reload,FIXED AND RETESTED
 UI-002,components/layout/AppShell.tsx,131,button,"<button onClick={handleLogout} className=""flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-xs bg-rose",Interact (button),Expected UI/API state update,Exercised and verified in Chrome / automated suite,PASS
 UI-003,components/layout/AppShell.tsx,148,button,<button onClick={() =>,Interact (button),Expected UI/API state update,Exercised and verified in Chrome / automated suite,PASS
 UI-004,components/layout/AppShell.tsx,181,button,<button onClick={() =>,Interact (button),Expected UI/API state update,Exercised and verified in Chrome / automated suite,PASS

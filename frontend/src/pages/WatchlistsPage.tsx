@@ -49,10 +49,11 @@ export const WatchlistsPage: React.FC = () => {
           <p className="text-xs text-slate-400">Private watchlists isolated to your TradeX account</p>
         </div>
         <form onSubmit={create} className="flex gap-2">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New watchlist name..."
+          <label htmlFor="watchlist-new-name" className="sr-only">New watchlist name</label>
+          <input id="watchlist-new-name" name="watchlistName" value={name} onChange={(e) => setName(e.target.value)} placeholder="New watchlist name..."
             className="rounded-lg bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs" />
           <button type="submit" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs">
-            <Plus className="w-3.5 h-3.5" /> Create
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Create
           </button>
         </form>
       </div>
@@ -62,12 +63,14 @@ export const WatchlistsPage: React.FC = () => {
           <div key={w.id} className="rounded-lg border border-slate-800 bg-slate-900/50 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-100">{w.name}</h2>
-              <button onClick={() => removeList(w.id)} className="text-rose-400 hover:text-rose-300"><Trash2 className="w-4 h-4" /></button>
+              <button onClick={() => removeList(w.id)} aria-label={`Delete watchlist ${w.name}`} className="text-rose-400 hover:text-rose-300"><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
             </div>
             <div className="flex gap-2">
-              <input value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} placeholder="Symbol"
+              <label htmlFor={`wl-sym-${w.id}`} className="sr-only">Symbol to add to {w.name}</label>
+              <input id={`wl-sym-${w.id}`} name="symbol" value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} placeholder="Symbol"
                 className="flex-1 rounded bg-slate-950 border border-slate-700 px-2.5 py-1 text-xs" />
-              <select value={exchange} onChange={(e) => setExchange(e.target.value)}
+              <label htmlFor={`wl-ex-${w.id}`} className="sr-only">Exchange for {w.name}</label>
+              <select id={`wl-ex-${w.id}`} name="exchangeCode" value={exchange} onChange={(e) => setExchange(e.target.value)}
                 className="rounded bg-slate-950 border border-slate-700 px-2 py-1 text-xs">
                 <option value="NSE">NSE</option>
                 <option value="BSE">BSE</option>

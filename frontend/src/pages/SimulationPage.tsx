@@ -71,8 +71,8 @@ export const SimulationPage: React.FC = () => {
           <p className="text-xs text-slate-400">Bar-by-bar replay strictly prevents look-ahead bias • Clearly labeled HISTORICAL_REPLAY</p>
         </div>
         <div className="flex gap-2">
-          <input value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} className="w-28 rounded bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs" />
-          <select value={exchangeCode} onChange={(e) => setExchangeCode(e.target.value)} className="rounded bg-slate-900 border border-slate-700 px-2 py-1.5 text-xs">
+          <input id="sim-symbol" name="symbol" aria-label="Replay symbol" value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} className="w-28 rounded bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs" />
+          <select id="sim-exchange" name="exchangeCode" aria-label="Replay exchange" value={exchangeCode} onChange={(e) => setExchangeCode(e.target.value)} className="rounded bg-slate-900 border border-slate-700 px-2 py-1.5 text-xs">
             <option value="NSE">NSE</option><option value="NASDAQ">NASDAQ</option><option value="CRYPTO">CRYPTO</option>
           </select>
           <button onClick={start} className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-emerald-500 text-slate-950 font-semibold text-xs">
@@ -102,7 +102,7 @@ export const SimulationPage: React.FC = () => {
               <StepForward className="w-3.5 h-3.5" /> Next Bar (+1)
             </button>
             <button onClick={() => step(5)} className="px-3 py-2 rounded bg-slate-800 text-xs">+5 Bars</button>
-            <input type="number" min="1" value={qty} onChange={(e) => setQty(e.target.value)} className="w-20 rounded bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs tabular-nums" />
+            <input id="sim-qty" name="quantity" aria-label="Replay order quantity" type="number" min="1" value={qty} onChange={(e) => setQty(e.target.value)} className="w-20 rounded bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs tabular-nums" />
             <button onClick={() => trade('BUY')} className="px-4 py-2 rounded bg-emerald-500 text-slate-950 font-bold text-xs">BUY @ Close</button>
             <button onClick={() => trade('SELL')} className="px-4 py-2 rounded bg-rose-500 text-white font-bold text-xs">SELL @ Close</button>
           </div>

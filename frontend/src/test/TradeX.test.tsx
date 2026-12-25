@@ -400,3 +400,71 @@ describe('Trading Terminal Search Accessibility', () => {
     expect(searchInput).toHaveAttribute('autocomplete', 'off');
   });
 });
+
+describe('QA Defect Closure Regression Tests (DEF-001 to DEF-004)', () => {
+  it('DEF-001: toggles dark/light html class and persists theme in localStorage', () => {
+    document.documentElement.classList.remove('light', 'dark');
+    useAuthStore.setState({ theme: 'dark' });
+    useAuthStore.getState().toggleTheme();
+    expect(useAuthStore.getState().theme).toBe('light');
+    expect(document.documentElement.classList.contains('light')).toBe(true);
+    expect(localStorage.getItem('tradex_theme')).toBe('light');
+    useAuthStore.getState().toggleTheme();
+    expect(useAuthStore.getState().theme).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(localStorage.getItem('tradex_theme')).toBe('dark');
+  });
+
+  it('DEF-002: uses lg:grid-cols-5 so tablet 768px does not clip session badges', async () => {
+    mockFetch((url) => {
+      if (url.endsWith('/markets/status')) {
+        return { NASDAQ: { status: 'OPEN', localTime: '10:00:00', timezone: 'America/New_York' } };
+      }
+      if (url.endsWith('/portfolio')) {
+        return { accountNumber: 'TX-1', accountType: 'PAPER', baseCurrency: 'INR', initialCapital: 5000000, availableCash: 5000000, reservedCash: 0, investedValueInr: 0, currentHoldingsValueInr: 0, totalEquityInr: 5000000, realizedPnlInr: 0, unrealizedPnlInr: 0, totalPnlInr: 0, overallReturnPct: 0, holdingsCount: 0 };
+      }
+      return [];
+    });
+
+    const { container } = render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>
+    );
+    await screen.findByText('NASDAQ');
+    expect(container.querySelector('.lg\\:grid-cols-5')).not.toBeNull();
+  });
+
+  it('DEF-003: formats Risk Calculator monetary values in USD when NASDAQ is selected', async () => {
+    const user = userEvent.setup();
+    mockFetch(() => ({
+      riskPerShare: 5,
+      rewardPerShare: 15,
+      maxCapitalAtRisk: 1000,
+      recommendedQuantity: 200,
+      positionValue: 50000,
+      riskRewardRatio: 3,
+      riskMovePercent: 2,
+      rewardMovePercent: 6,
+      estimatedCharges: 1.4,
+      chargesNote: 'Simulated educational estimate only.',
+    }));
+
+    render(<RiskCalculatorPage />);
+    await user.selectOptions(screen.getByLabelText('Exchange'), 'NASDAQ');
+    await user.click(screen.getByRole('button', { name: /calculate position size/i }));
+    expect(await screen.findByText('$50,000.00')).toBeInTheDocument();
+    expect(screen.getByText('$1.40')).toBeInTheDocument();
+    expect(screen.getByText('Calculation Results (USD)')).toBeInTheDocument();
+  });
+
+  it('DEF-004: exposes accessible aria-label on Watchlists delete button', async () => {
+    mockFetch(() => [{ id: 'wl-1', name: 'QA Bluechips', items: [] }]);
+    render(
+      <MemoryRouter>
+        <WatchlistsPage />
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('button', { name: 'Delete watchlist QA Bluechips' })).toBeInTheDocument();
+  });
+});

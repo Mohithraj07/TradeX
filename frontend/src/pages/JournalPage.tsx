@@ -39,11 +39,11 @@ export const JournalPage: React.FC = () => {
       </div>
       <form onSubmit={submit} className="rounded-lg border border-slate-800 bg-slate-900/50 p-4 space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <input value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} placeholder="Symbol (e.g. RELIANCE)" className="rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs" />
-          <input value={strategy} onChange={(e) => setStrategy(e.target.value)} placeholder="Strategy (e.g. Breakout)" className="rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs" />
+          <input id="journal-symbol" name="symbol" aria-label="Symbol" value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} placeholder="Symbol (e.g. RELIANCE)" className="rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs" />
+          <input id="journal-strategy" name="strategy" aria-label="Strategy" value={strategy} onChange={(e) => setStrategy(e.target.value)} placeholder="Strategy (e.g. Breakout)" className="rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs" />
         </div>
-        <textarea value={entryReason} onChange={(e) => setEntryReason(e.target.value)} placeholder="Why did you take this trade?" rows={2} className="w-full rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs" />
-        <textarea value={lessonsLearned} onChange={(e) => setLessonsLearned(e.target.value)} placeholder="Lessons learned / notes..." rows={2} className="w-full rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs" />
+        <textarea id="journal-entry" name="entryReason" aria-label="Entry reason" value={entryReason} onChange={(e) => setEntryReason(e.target.value)} placeholder="Why did you take this trade?" rows={2} className="w-full rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs" />
+        <textarea id="journal-lessons" name="lessonsLearned" aria-label="Lessons learned" value={lessonsLearned} onChange={(e) => setLessonsLearned(e.target.value)} placeholder="Lessons learned / notes..." rows={2} className="w-full rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs" />
         <button type="submit" className="px-4 py-2 rounded bg-emerald-500 text-slate-950 font-semibold text-xs">Save Entry</button>
       </form>
       <div className="space-y-2.5">

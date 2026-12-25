@@ -29,8 +29,9 @@ export const MarketsPage: React.FC = () => {
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter symbol or name..."
+            <label htmlFor="markets-search" className="sr-only">Filter symbol or name</label>
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" aria-hidden="true" />
+            <input id="markets-search" name="marketsSearch" type="search" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter symbol or name..."
               className="rounded-lg bg-slate-900 border border-slate-700 pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-emerald-500" />
           </div>
           <div className="flex gap-1">
