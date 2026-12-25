@@ -1,0 +1,106 @@
+export interface UserSummary {
+  id: string;
+  email: string;
+  username: string;
+  fullName: string;
+  role: string;
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T;
+  timestamp: string;
+}
+
+export interface InstrumentView {
+  id: string;
+  symbol: string;
+  displayName: string;
+  exchangeCode: string;
+  assetClassCode: string;
+  currency: string;
+  sector?: string;
+  industry?: string;
+  lastPrice: number;
+  previousClose?: number;
+  dayHigh?: number;
+  dayLow?: number;
+  changeAmount?: number;
+  changePercent?: number;
+  volume?: number;
+  bidPrice?: number;
+  askPrice?: number;
+  isIndex: boolean;
+  tradable: boolean;
+  freshness: string;
+  source: string;
+  quoteTimestamp?: string;
+}
+
+export interface CandlePoint {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface OrderRecord {
+  id: string;
+  orderNumber: string;
+  symbol: string;
+  exchangeCode: string;
+  currency: string;
+  side: 'BUY' | 'SELL';
+  orderType: string;
+  quantity: number;
+  filledQuantity: number;
+  remainingQuantity: number;
+  limitPrice?: number;
+  triggerPrice?: number;
+  averageFillPrice?: number;
+  reservedAmountInr: number;
+  estimatedCharges: number;
+  actualCharges: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface HoldingRecord {
+  id: string;
+  symbol: string;
+  exchangeCode: string;
+  currency: string;
+  quantity: number;
+  reservedQuantity: number;
+  avgBuyPrice: number;
+  avgBuyFxRate: number;
+  lastPrice: number;
+  currentFxRate: number;
+  investedAmount: number;
+  investedAmountInr: number;
+  currentValueInr: number;
+  unrealizedPnlInr: number;
+  realizedPnlInr: number;
+  returnPct: number;
+  freshness: string;
+}
+
+export interface PortfolioSummary {
+  accountNumber: string;
+  accountType: string;
+  baseCurrency: string;
+  initialCapital: number;
+  availableCash: number;
+  reservedCash: number;
+  investedValueInr: number;
+  currentHoldingsValueInr: number;
+  totalEquityInr: number;
+  realizedPnlInr: number;
+  unrealizedPnlInr: number;
+  totalPnlInr: number;
+  overallReturnPct: number;
+  holdingsCount: number;
+}

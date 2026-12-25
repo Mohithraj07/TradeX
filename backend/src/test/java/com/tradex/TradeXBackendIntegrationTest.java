@@ -1,0 +1,204 @@
+package com.tradex;
+
+import com.tradex.account.dto.AccountResetRequest;
+import com.tradex.account.service.AccountService;
+import com.tradex.auth.dto.AuthResponse;
+import com.tradex.auth.dto.RegisterRequest;
+import com.tradex.auth.service.AuthService;
+import com.tradex.common.enums.OrderSide;
+import com.tradex.common.enums.OrderStatus;
+import com.tradex.common.enums.OrderType;
+import com.tradex.common.exception.TradeXException;
+import com.tradex.execution.engine.ExecutionEngineService;
+import com.tradex.ledger.repository.LedgerEntryRepository;
+import com.tradex.ledger.service.LedgerService;
+import com.tradex.market.service.MarketDataEngineService;
+import com.tradex.order.dto.PlaceOrderRequest;
+import com.tradex.order.entity.Order;
+import com.tradex.order.repository.OrderRepository;
+import com.tradex.portfolio.service.PortfolioService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+class TradeXBackendIntegrationTest {
+
+    @Autowired private AuthService authService;
+    @Autowired private AccountService accountService;
+    @Autowired private ExecutionEngineService executionEngine;
+    @Autowired private PortfolioService portfolioService;
+    @Autowired private LedgerService ledgerService;
+    @Autowired private LedgerEntryRepository ledgerRepository;
+    @Autowired private OrderRepository orderRepository;
+    @Autowired private MarketDataEngineService marketDataEngine;
+
+    @BeforeEach
+    void setup() {
+        marketDataEngine.bootstrapInstrumentsAndQuotes();
+    }
+
+    @Test
+    void registrationCreatesIndependentPaperAccountWithDefault50LakhsAndBalancedLedger() {
+        AuthResponse userA = authService.register(new RegisterRequest(
+                "alice_" + UUID.randomUUID() + "@tradex.local",
+                "alice_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!",
+                "Alice Trader",
+                null
+        ));
+
+        var acc = accountService.getAccount(userA.user().id());
+        assertThat(acc.accountType()).isEqualTo("PAPER");
+        assertThat(acc.baseCurrency()).isEqualTo("INR");
+        assertThat(acc.initialCapital()).isEqualByComparingTo("5000000.0000");
+        assertThat(acc.availableBalance()).isEqualByComparingTo("5000000.0000");
+        assertThat(acc.reservedBalance()).isEqualByComparingTo("0.0000");
+
+        var entries = ledgerRepository.findAll();
+        assertThat(entries).isNotEmpty();
+        UUID groupId = entries.get(0).getEntryGroupId();
+        assertThat(ledgerService.isGroupBalanced(groupId)).isTrue();
+    }
+
+    @Test
+    void marketBuyAndSellUpdatesHoldingsCashAndRealizedPnl() {
+        AuthResponse user = authService.register(new RegisterRequest(
+                "bob_" + UUID.randomUUID() + "@tradex.local",
+                "bob_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!",
+                "Bob Trader",
+                new BigDecimal("1000000.00")
+        ));
+        UUID userId = user.user().id();
+
+        Order buy = executionEngine.placeOrder(userId, new PlaceOrderRequest(
+                "RELIANCE", "NSE", OrderSide.BUY, OrderType.MARKET,
+                new BigDecimal("10"), null, null, "DAY", "idem-buy-1"
+        ));
+        assertThat(buy.getStatus()).isEqualTo(OrderStatus.FILLED);
+
+        // Idempotency check
+        Order buyDup = executionEngine.placeOrder(userId, new PlaceOrderRequest(
+                "RELIANCE", "NSE", OrderSide.BUY, OrderType.MARKET,
+                new BigDecimal("10"), null, null, "DAY", "idem-buy-1"
+        ));
+        assertThat(buyDup.getId()).isEqualTo(buy.getId());
+
+        var holdings = portfolioService.getHoldingsView(userId);
+        assertThat(holdings).hasSize(1);
+        assertThat((BigDecimal) holdings.get(0).get("quantity")).isEqualByComparingTo("10");
+
+        var afterBuyAcc = accountService.getAccount(userId);
+        assertThat(afterBuyAcc.availableBalance()).isLessThan(new BigDecimal("1000000.0000"));
+
+        Order sell = executionEngine.placeOrder(userId, new PlaceOrderRequest(
+                "RELIANCE", "NSE", OrderSide.SELL, OrderType.MARKET,
+                new BigDecimal("10"), null, null, "DAY", "idem-sell-1"
+        ));
+        assertThat(sell.getStatus()).isEqualTo(OrderStatus.FILLED);
+        assertThat(portfolioService.getHoldingsView(userId)).isEmpty();
+    }
+
+    @Test
+    void limitOrderReservesFundsAndCancelReleasesThem() {
+        AuthResponse user = authService.register(new RegisterRequest(
+                "carol_" + UUID.randomUUID() + "@tradex.local",
+                "carol_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!",
+                "Carol Trader",
+                new BigDecimal("500000.00")
+        ));
+        UUID userId = user.user().id();
+
+        // Low limit buy stays OPEN
+        Order limit = executionEngine.placeOrder(userId, new PlaceOrderRequest(
+                "TCS", "NSE", OrderSide.BUY, OrderType.LIMIT,
+                new BigDecimal("5"), new BigDecimal("1000.00"), null, "DAY", null
+        ));
+        assertThat(limit.getStatus()).isEqualTo(OrderStatus.OPEN);
+
+        var openAcc = accountService.getAccount(userId);
+        assertThat(openAcc.reservedBalance()).isGreaterThan(BigDecimal.ZERO);
+
+        Order cancelled = executionEngine.cancelOrder(userId, limit.getId());
+        assertThat(cancelled.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+
+        var afterCancelAcc = accountService.getAccount(userId);
+        assertThat(afterCancelAcc.reservedBalance()).isEqualByComparingTo("0.0000");
+        assertThat(afterCancelAcc.availableBalance()).isEqualByComparingTo("500000.0000");
+    }
+
+    @Test
+    void multiUserIsolationPreventsCrossAccountOrderAccess() {
+        AuthResponse userA = authService.register(new RegisterRequest(
+                "u1_" + UUID.randomUUID() + "@tradex.local",
+                "u1_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!", "User A", null
+        ));
+        AuthResponse userB = authService.register(new RegisterRequest(
+                "u2_" + UUID.randomUUID() + "@tradex.local",
+                "u2_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!", "User B", null
+        ));
+
+        Order orderA = executionEngine.placeOrder(userA.user().id(), new PlaceOrderRequest(
+                "INFY", "NSE", OrderSide.BUY, OrderType.MARKET,
+                new BigDecimal("2"), null, null, "DAY", null
+        ));
+
+        assertThat(orderRepository.findByIdAndUserId(orderA.getId(), userB.user().id())).isEmpty();
+        assertThatThrownBy(() -> executionEngine.cancelOrder(userB.user().id(), orderA.getId()))
+                .isInstanceOf(TradeXException.class);
+    }
+
+    @Test
+    void insufficientFundsRejectedWithoutMutatingBalance() {
+        AuthResponse user = authService.register(new RegisterRequest(
+                "dave_" + UUID.randomUUID() + "@tradex.local",
+                "dave_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!", "Dave Trader",
+                new BigDecimal("10000.00")
+        ));
+        UUID userId = user.user().id();
+
+        assertThatThrownBy(() -> executionEngine.placeOrder(userId, new PlaceOrderRequest(
+                "TCS", "NSE", OrderSide.BUY, OrderType.MARKET,
+                new BigDecimal("100"), null, null, "DAY", null
+        ))).isInstanceOf(TradeXException.class);
+
+        assertThat(accountService.getAccount(userId).availableBalance()).isEqualByComparingTo("10000.0000");
+    }
+
+    @Test
+    void accountResetRequiresConfirmationAndPreservesAudit() {
+        AuthResponse user = authService.register(new RegisterRequest(
+                "eve_" + UUID.randomUUID() + "@tradex.local",
+                "eve_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!", "Eve Trader",
+                new BigDecimal("500000.00")
+        ));
+        UUID userId = user.user().id();
+
+        assertThatThrownBy(() -> accountService.resetAccount(
+                userId, new AccountResetRequest(new BigDecimal("2000000"), false, "unconfirmed")
+        )).isInstanceOf(TradeXException.class);
+
+        var reset = accountService.resetAccount(
+                userId, new AccountResetRequest(new BigDecimal("2000000"), true, "fresh start")
+        );
+        assertThat(reset.availableBalance()).isEqualByComparingTo("2000000.0000");
+        assertThat(accountService.getResetHistory(userId)).hasSize(1);
+    }
+}

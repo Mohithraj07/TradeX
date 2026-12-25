@@ -1,0 +1,32 @@
+# TradeX Development Progress
+
+## Completed Phases
+
+- **Phase 0 — Architecture & Foundation**: Greenfield directory layout, Docker Compose (Postgres 16, Redis 7, Spring Boot backend, Nginx frontend), `.env.example`, `.gitignore`, startup/shutdown scripts.
+- **Phase 1 — Auth, Accounts & Ledger**: Multi-user registration/login/logout/refresh JWT, BCrypt hashing, independent ₹50,00,000 configurable paper accounts, immutable double-entry ledger (`BigDecimal`).
+- **Phase 2 — Market Data & Instruments**: 32 seeded instruments across NSE, BSE, NASDAQ, NYSE, Crypto + indices, Coinbase free public spot adapter, Frankfurter free FX adapter, timezone-aware market sessions, simulated fallback engine, WebSocket broadcast `/topic/market/quotes`.
+- **Phase 3 — Dashboard, Watchlists & Heatmap**: Executive KPI dashboard, gainers/losers, global session clocks, private custom watchlists, interactive market heatmap.
+- **Phase 4 — Charts & Technical Analysis**: TradingView Lightweight Charts candlesticks with backend-computed SMA20, EMA12, EMA26, RSI14, MACD, Bollinger Bands.
+- **Phase 5 — Orders & Execution Engine**: MARKET, LIMIT, STOP_LOSS, STOP_LIMIT orders, pessimistic account locking, idempotency keys, fund & quantity reservation, configurable charge engine, slippage simulation, modification & cancellation with automatic reservation release, scheduled limit/stop matcher.
+- **Phase 6 — Portfolio & Multi-Currency Accounting**: Holdings valuation preserving original currency and FX rates, realized/unrealized P&L in INR.
+- **Phase 7 — Replay Simulator & Performance Coach**: Bar-by-bar historical replay (no look-ahead bias), local rule-based Performance Coach, trading analytics.
+- **Phase 8 — Research & Economic Calendar**: News feed placeholder with attribution/notice and economic calendar with honest `UNAVAILABLE` tags for unverified figures.
+- **Phase 9 — Journal, Risk Calculator & Learning Centre**: Private trading journal CRUD, exact `BigDecimal` risk/position-sizing calculator, 6 original learning modules with progress tracking.
+- **Phase 10 — Verification & Docs**: Spring Boot integration test suite passing (`6/6`), architecture/API/security/market-data documentation.
+
+## Test Results
+
+- Backend (`mvn -o test`): **6 passed, 0 failed, 0 errors** (Spring Boot 3.4.3, Java 21, H2 PostgreSQL mode).
+  - Registration & ₹50,00,000 default paper account + balanced ledger
+  - Market BUY/SELL + idempotency + holdings + cash updates
+  - Limit order reservation + cancellation release
+  - Multi-user isolation (cross-user order access rejected)
+  - Insufficient funds rejection
+  - Account reset confirmation + audit preservation
+- Frontend build: Verified separately after `npm install`.
+
+## Known Limitations (Free-Only Constraints)
+
+- Real-time NSE/BSE/NASDAQ/NYSE L1/L2 feeds require paid exchange licenses and are therefore run in clearly labeled `SIMULATED` mode locally.
+- Economic calendar actual/forecast numbers are marked `UNAVAILABLE` unless connected to a verified free public release feed.
+- Forgot-password emails are stubbed in local mode to avoid paid email/SMS gateways.
