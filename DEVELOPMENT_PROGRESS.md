@@ -32,6 +32,7 @@
 - Frontend (`npm test`): **9 passed, 0 failed** (Vitest 3.2.7 + React Testing Library + jsdom).
 - Frontend build (`npm run build`): **PASS** (`tsc -b && vite build`, 849 ms).
 - Live provider checks: Coinbase public spot (`PASS`), Frankfurter `api.frankfurter.dev/v1` (`PASS`, updated from `301` redirect).
+- Docker Compose live stack (`./scripts/start.sh`): **PASS** — PostgreSQL `5435:5432` (healthy, Flyway v2 applied), Redis `6381:6379` (healthy), Backend `8081:8081` (`{"status":"UP"}`, Swagger HTTP `200`), Frontend `3001:80` (HTTP `200`). Existing `womens-saferoute` containers untouched.
 - Reports: [TRADEX_AUDIT_REPORT.md](artifacts/final/TRADEX_AUDIT_REPORT.md) and [TRADEX_ACCEPTANCE_REPORT.md](artifacts/final/TRADEX_ACCEPTANCE_REPORT.md).
 
 ## Known Limitations (Free-Only Constraints)

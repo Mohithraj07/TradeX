@@ -8,7 +8,7 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5434/tradex}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5435/tradex}
     username: ${SPRING_DATASOURCE_USERNAME:tradex}
     password: ${SPRING_DATASOURCE_PASSWORD:tradex_dev_password}
     hikari:
@@ -31,7 +31,7 @@ spring:
   data:
     redis:
       host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6380}
+      port: ${REDIS_PORT:6381}
       timeout: 2000ms
   jackson:
     serialization:

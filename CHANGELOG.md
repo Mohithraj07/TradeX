@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 — 2026-12-25 (Docker Port Conflict Fix & Full Stack Verification)
+- **Port Remapping**: Updated PostgreSQL host port from `5434` → `5435` (`5435:5432`) and Redis host port from `6380` → `6381` (`6381:6379`) across `infrastructure/docker-compose.yml`, `.env`, `.env.example`, `backend/src/main/resources/application.yml`, `scripts/start.sh`, `scripts/stop.sh`, and `README.md`.
+- **Reliable Env Loading**: Updated `scripts/start.sh` and `scripts/stop.sh` to explicitly pass `--env-file "$ROOT_DIR/.env" -f "$COMPOSE_FILE"` and auto-detect `/Applications/Docker.app/Contents/Resources/bin/docker`.
+- **Live Verification**: Started all 4 TradeX containers alongside untouched `womens-saferoute` containers. Verified Flyway `v1` + `v2` migrations on fresh PostgreSQL 16.16, Hibernate `validate` pass, `32` instruments bootstrapped, `/actuator/health` → `{"status":"UP"}`, frontend `http://localhost:3001` → HTTP `200`, and Swagger `http://localhost:8081/swagger-ui/index.html` → HTTP `200`.
+
 ## 1.0.2 — 2026-12-25 (Phase 3 Runtime & Acceptance Hardening)
 - **Persistent Simulation Engine**: Added `SimulationSession` and `SimulationOrder` JPA entities and repositories; replaced in-memory `ConcurrentHashMap` in `SimulationController` with full PostgreSQL CRUD (`GET`, `POST`, `GET /{id}`, `POST /{id}/step`, `POST /{id}/orders`, `DELETE /{id}`) and strict user ownership checks.
 - **Security**: Added zero-dependency sliding-window `RateLimitFilter` protecting `/api/v1/auth/login`, `/api/v1/auth/register`, and `POST /api/v1/orders` with HTTP `429`.

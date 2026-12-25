@@ -27,14 +27,16 @@
 ```bash
 cp .env.example .env
 ./scripts/start.sh
+# Or directly:
+docker compose --env-file .env -f infrastructure/docker-compose.yml up -d
 ```
 
 Local ports:
-- **Frontend**: `http://localhost:3001`
-- **Backend API**: `http://localhost:8081`
+- **Frontend**: `http://localhost:3001` (container `80`)
+- **Backend API**: `http://localhost:8081` (container `8081`)
 - **Swagger / OpenAPI**: `http://localhost:8081/swagger-ui.html`
-- **PostgreSQL**: `localhost:5434` (internal `5432`)
-- **Redis**: `localhost:6380` (internal `6379`)
+- **PostgreSQL**: `localhost:5435` (internal `5432`)
+- **Redis**: `localhost:6381` (internal `6379`)
 
 ## Manual Local Development
 
