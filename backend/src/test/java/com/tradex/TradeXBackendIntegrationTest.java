@@ -18,6 +18,14 @@ import com.tradex.order.dto.PlaceOrderRequest;
 import com.tradex.order.entity.Order;
 import com.tradex.order.repository.OrderRepository;
 import com.tradex.portfolio.service.PortfolioService;
+import com.tradex.backtesting.entity.SimulationOrder;
+import com.tradex.backtesting.entity.SimulationSession;
+import com.tradex.backtesting.repository.SimulationOrderRepository;
+import com.tradex.backtesting.repository.SimulationSessionRepository;
+import com.tradex.config.RateLimitFilter;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import com.tradex.watchlist.entity.Watchlist;
 import com.tradex.watchlist.entity.WatchlistItem;
 import com.tradex.watchlist.repository.WatchlistItemRepository;
@@ -51,6 +59,8 @@ class TradeXBackendIntegrationTest {
     @Autowired private WatchlistRepository watchlistRepository;
     @Autowired private WatchlistItemRepository watchlistItemRepository;
     @Autowired private InstrumentRepository instrumentRepository;
+    @Autowired private SimulationSessionRepository simulationSessionRepository;
+    @Autowired private SimulationOrderRepository simulationOrderRepository;
     @Autowired private MarketDataEngineService marketDataEngine;
 
     @BeforeEach
@@ -349,5 +359,59 @@ class TradeXBackendIntegrationTest {
 
         assertThat(itemB.getWatchlistId()).isNotEqualTo(wlA.getId());
         assertThat(watchlistItemRepository.findById(itemB.getId())).isPresent();
+    }
+
+    @Test
+    void simulationSessionsPersistAndEnforceOwnership() {
+        AuthResponse userA = authService.register(new RegisterRequest(
+                "sima_" + UUID.randomUUID() + "@tradex.local",
+                "sima_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!", "Sim A", null
+        ));
+        AuthResponse userB = authService.register(new RegisterRequest(
+                "simb_" + UUID.randomUUID() + "@tradex.local",
+                "simb_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!", "Sim B", null
+        ));
+
+        var inst = instrumentRepository.findFirstBySymbolIgnoreCase("RELIANCE").orElseThrow();
+        SimulationSession s = new SimulationSession();
+        s.setUserId(userA.user().id());
+        s.setName("Persisted Replay Test");
+        s.setInstrumentId(inst.getId());
+        s.setSymbol(inst.getSymbol());
+        s.setStartingCapital(new BigDecimal("1000000.0000"));
+        s.setCashBalance(new BigDecimal("1000000.0000"));
+        s.setCurrentBarIndex(20);
+        s = simulationSessionRepository.save(s);
+
+        SimulationOrder ord = new SimulationOrder();
+        ord.setSessionId(s.getId());
+        ord.setBarIndex(20);
+        ord.setSide("BUY");
+        ord.setQuantity(new BigDecimal("5"));
+        ord.setPrice(new BigDecimal("1285.00"));
+        simulationOrderRepository.save(ord);
+
+        assertThat(simulationSessionRepository.findByIdAndUserId(s.getId(), userA.user().id())).isPresent();
+        assertThat(simulationSessionRepository.findByIdAndUserId(s.getId(), userB.user().id())).isEmpty();
+        assertThat(simulationOrderRepository.findBySessionIdOrderByCreatedAtAsc(s.getId())).hasSize(1);
+    }
+
+    @Test
+    void rateLimiterBlocksExcessiveAuthRequestsWith429() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(true, 2, 10);
+        for (int i = 0; i < 2; i++) {
+            MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+            req.setRemoteAddr("203.0.113.10");
+            MockHttpServletResponse res = new MockHttpServletResponse();
+            filter.doFilter(req, res, new MockFilterChain());
+            assertThat(res.getStatus()).isEqualTo(200);
+        }
+        MockHttpServletRequest blockedReq = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+        blockedReq.setRemoteAddr("203.0.113.10");
+        MockHttpServletResponse blockedRes = new MockHttpServletResponse();
+        filter.doFilter(blockedReq, blockedRes, new MockFilterChain());
+        assertThat(blockedRes.getStatus()).isEqualTo(429);
     }
 }

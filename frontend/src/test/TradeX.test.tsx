@@ -1,0 +1,260 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { formatINR, formatPct, formatPrice, freshnessBadgeClass } from '../utils/format';
+import { LoginPage } from '../pages/LoginPage';
+import { HoldingsPage } from '../pages/HoldingsPage';
+import { RiskCalculatorPage } from '../pages/RiskCalculatorPage';
+import { CoachPage } from '../pages/CoachPage';
+import { HeatmapPage } from '../pages/HeatmapPage';
+import { CalendarPage } from '../pages/CalendarPage';
+import { WatchlistsPage } from '../pages/WatchlistsPage';
+import { OrdersPage } from '../pages/OrdersPage';
+
+function mockFetch(handler: (url: string, init?: RequestInit) => unknown) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const payload = handler(url, init);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, message: 'OK', data: payload, timestamp: new Date().toISOString() }),
+      } as Response;
+    })
+  );
+}
+
+describe('TradeX Formatting & Freshness Helpers', () => {
+  it('formats INR, USD, percentages, and distinguishes LIVE vs SIMULATED badges', () => {
+    expect(formatINR(5000000)).toContain('50,00,000.00');
+    expect(formatPrice(248.5, 'USD')).toBe('$248.50');
+    expect(formatPct(2.5)).toBe('+2.50%');
+    expect(formatPct(-1.25)).toBe('-1.25%');
+    expect(freshnessBadgeClass('LIVE')).toContain('emerald');
+    expect(freshnessBadgeClass('SIMULATED')).toContain('indigo');
+    expect(freshnessBadgeClass('SIMULATED')).not.toBe(freshnessBadgeClass('LIVE'));
+  });
+});
+
+describe('Authentication Flow', () => {
+  it('submits credentials and shows server error message on failure', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({ success: false, message: 'Invalid credentials', data: null }),
+      }))
+    );
+
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>
+    );
+
+    await user.type(screen.getByPlaceholderText('trader@example.com'), 'alice@tradex.local');
+    await user.type(screen.getByPlaceholderText('••••••••'), 'WrongPass!');
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+
+    expect(await screen.findByText('Invalid credentials')).toBeInTheDocument();
+  });
+});
+
+describe('Portfolio & Holdings', () => {
+  it('renders multi-currency holdings with INR valuation and SIMULATED tag', async () => {
+    mockFetch((url) => {
+      if (url.endsWith('/portfolio')) {
+        return {
+          accountNumber: 'TX-1234',
+          accountType: 'PAPER',
+          baseCurrency: 'INR',
+          initialCapital: 5000000,
+          availableCash: 4700000,
+          reservedCash: 0,
+          investedValueInr: 300000,
+          currentHoldingsValueInr: 320000,
+          totalEquityInr: 5020000,
+          realizedPnlInr: 0,
+          unrealizedPnlInr: 20000,
+          totalPnlInr: 20000,
+          overallReturnPct: 0.4,
+          holdingsCount: 1,
+        };
+      }
+      return [
+        {
+          id: 'h1',
+          symbol: 'AAPL',
+          exchangeCode: 'NASDAQ',
+          currency: 'USD',
+          quantity: 10,
+          reservedQuantity: 0,
+          avgBuyPrice: 240,
+          avgBuyFxRate: 84.5,
+          lastPrice: 250,
+          currentFxRate: 84.5,
+          investedAmount: 2400,
+          investedAmountInr: 202800,
+          currentValueInr: 211250,
+          unrealizedPnlInr: 8450,
+          realizedPnlInr: 0,
+          returnPct: 4.17,
+          freshness: 'SIMULATED',
+        },
+      ];
+    });
+
+    render(<HoldingsPage />);
+    expect(await screen.findByText('AAPL')).toBeInTheDocument();
+    expect(screen.getByText('SIMULATED')).toBeInTheDocument();
+    expect(screen.getByText(/\$250\.00/)).toBeInTheDocument();
+  });
+});
+
+describe('Orders Cancellation', () => {
+  it('displays open orders and invokes cancel endpoint', async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    mockFetch((url) => {
+      calls.push(url);
+      if (url.includes('/cancel')) return {};
+      return [
+        {
+          id: 'ord-1',
+          orderNumber: 'ORD-001',
+          symbol: 'TCS',
+          exchangeCode: 'NSE',
+          currency: 'INR',
+          side: 'BUY',
+          orderType: 'LIMIT',
+          quantity: 5,
+          filledQuantity: 0,
+          remainingQuantity: 5,
+          limitPrice: 3800,
+          reservedAmountInr: 19000,
+          estimatedCharges: 22,
+          actualCharges: 0,
+          status: 'OPEN',
+          createdAt: new Date().toISOString(),
+        },
+      ];
+    });
+
+    render(<OrdersPage />);
+    const cancelBtn = await screen.findByRole('button', { name: 'Cancel' });
+    await user.click(cancelBtn);
+    await waitFor(() => expect(calls.some((c) => c.endsWith('/orders/ord-1/cancel'))).toBe(true));
+  });
+});
+
+describe('Advanced Learning Modules', () => {
+  it('calculates position size via RiskCalculatorPage', async () => {
+    const user = userEvent.setup();
+    mockFetch(() => ({
+      riskPerShare: 40,
+      rewardPerShare: 100,
+      maxCapitalAtRisk: 50000,
+      recommendedQuantity: 1250,
+      positionValue: 1606250,
+      riskRewardRatio: 2.5,
+      riskMovePercent: 3.11,
+      rewardMovePercent: 7.78,
+      estimatedCharges: 1900,
+      chargesNote: 'Simulated educational estimate only.',
+    }));
+
+    render(<RiskCalculatorPage />);
+    await user.click(screen.getByRole('button', { name: /calculate position size/i }));
+    expect(await screen.findByText('1250')).toBeInTheDocument();
+    expect(screen.getByText('1 : 2.5')).toBeInTheDocument();
+  });
+
+  it('renders Performance Coach insights and disclaimer', async () => {
+    mockFetch(() => ({
+      engine: 'LOCAL_RULE_BASED_COACH',
+      disclaimer: 'Educational analysis only — not financial advice.',
+      insights: [{ severity: 'WARNING', title: 'High Capital Exposure', message: 'Reduce exposure.' }],
+    }));
+
+    render(<CoachPage />);
+    expect(await screen.findByText('High Capital Exposure')).toBeInTheDocument();
+    expect(screen.getByText(/Educational analysis only/i)).toBeInTheDocument();
+  });
+
+  it('renders Heatmap tiles and filters by exchange', async () => {
+    const user = userEvent.setup();
+    const seen: string[] = [];
+    mockFetch((url) => {
+      seen.push(url);
+      return [
+        {
+          symbol: 'RELIANCE',
+          name: 'Reliance Industries',
+          exchangeCode: 'NSE',
+          sector: 'Energy',
+          currency: 'INR',
+          lastPrice: 1285,
+          changePercent: 1.8,
+          freshness: 'SIMULATED',
+        },
+      ];
+    });
+
+    render(
+      <MemoryRouter>
+        <HeatmapPage />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('RELIANCE')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'CRYPTO' }));
+    await waitFor(() => expect(seen.some((u) => u.includes('exchange=CRYPTO'))).toBe(true));
+  });
+
+  it('renders Economic Calendar with explicit UNAVAILABLE markers', async () => {
+    mockFetch(() => ({
+      notice: 'Only verified public schedule dates are shown.',
+      events: [
+        {
+          eventName: 'RBI Monetary Policy Committee Meeting',
+          country: 'India',
+          category: 'CENTRAL_BANK',
+          importance: 'HIGH',
+          actualValue: 'UNAVAILABLE',
+          forecastValue: 'UNAVAILABLE',
+          previousValue: 'UNAVAILABLE',
+          source: 'RBI Public Calendar',
+        },
+      ],
+    }));
+
+    render(<CalendarPage />);
+    expect(await screen.findByText('RBI Monetary Policy Committee Meeting')).toBeInTheDocument();
+    expect(screen.getAllByText('UNAVAILABLE').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('creates a custom watchlist', async () => {
+    const user = userEvent.setup();
+    const postCalls: string[] = [];
+    mockFetch((url, init) => {
+      if (init?.method === 'POST') {
+        postCalls.push(String(init.body));
+        return { id: 'wl-1', name: 'US Tech', items: [] };
+      }
+      return [];
+    });
+
+    render(
+      <MemoryRouter>
+        <WatchlistsPage />
+      </MemoryRouter>
+    );
+    await user.type(screen.getByPlaceholderText('New watchlist name...'), 'US Tech');
+    await user.click(screen.getByRole('button', { name: /create/i }));
+    await waitFor(() => expect(postCalls.some((b) => b.includes('US Tech'))).toBe(true));
+  });
+});

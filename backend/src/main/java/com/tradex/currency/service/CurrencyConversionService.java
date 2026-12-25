@@ -23,7 +23,7 @@ public class CurrencyConversionService {
     public CurrencyConversionService(
             FxRateRepository fxRateRepository,
             @Value("${tradex.providers.fx.enabled:true}") boolean fxEnabled,
-            @Value("${tradex.providers.fx.base-url:https://api.frankfurter.app}") String fxBaseUrl) {
+            @Value("${tradex.providers.fx.base-url:https://api.frankfurter.dev/v1}") String fxBaseUrl) {
         this.fxRateRepository = fxRateRepository;
         this.fxEnabled = fxEnabled;
         this.fxBaseUrl = fxBaseUrl;

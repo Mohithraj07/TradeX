@@ -16,7 +16,7 @@
 
 ## Test Results
 
-- Backend (`mvn -o test`): **11 passed, 0 failed, 0 errors** (Spring Boot 3.4.3, Java 21, H2 PostgreSQL mode).
+- Backend (`mvn -o test`): **13 passed, 0 failed, 0 errors** (Spring Boot 3.4.3, Java 21, 23 JPA repositories, H2 PostgreSQL mode).
   - Registration & ₹50,00,000 default paper account + balanced ledger
   - Market BUY/SELL + idempotency + holdings + cash updates
   - Limit order reservation + cancellation release
@@ -27,9 +27,12 @@
   - Sell without holding rejected & **every** double-entry ledger group balanced
   - Refresh-token rotation revokes previous token
   - Watchlist item ownership enforcement
-- Backend packaging (`mvn -o package -DskipTests`): **PASS** (`tradex-backend-1.0.0-SNAPSHOT.jar`, 73 MB).
-- Frontend build (`npm run build`): **PASS** (`tsc -b && vite build`, 925 ms).
-- Full audit report: [TRADEX_AUDIT_REPORT.md](artifacts/final/TRADEX_AUDIT_REPORT.md).
+  - Persistent `SimulationSession` / `SimulationOrder` DB storage & ownership isolation
+  - `RateLimitFilter` HTTP `429` auth abuse protection
+- Frontend (`npm test`): **9 passed, 0 failed** (Vitest 3.2.7 + React Testing Library + jsdom).
+- Frontend build (`npm run build`): **PASS** (`tsc -b && vite build`, 849 ms).
+- Live provider checks: Coinbase public spot (`PASS`), Frankfurter `api.frankfurter.dev/v1` (`PASS`, updated from `301` redirect).
+- Reports: [TRADEX_AUDIT_REPORT.md](artifacts/final/TRADEX_AUDIT_REPORT.md) and [TRADEX_ACCEPTANCE_REPORT.md](artifacts/final/TRADEX_ACCEPTANCE_REPORT.md).
 
 ## Known Limitations (Free-Only Constraints)
 

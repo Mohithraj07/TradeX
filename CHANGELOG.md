@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 — 2026-12-25 (Phase 3 Runtime & Acceptance Hardening)
+- **Persistent Simulation Engine**: Added `SimulationSession` and `SimulationOrder` JPA entities and repositories; replaced in-memory `ConcurrentHashMap` in `SimulationController` with full PostgreSQL CRUD (`GET`, `POST`, `GET /{id}`, `POST /{id}/step`, `POST /{id}/orders`, `DELETE /{id}`) and strict user ownership checks.
+- **Security**: Added zero-dependency sliding-window `RateLimitFilter` protecting `/api/v1/auth/login`, `/api/v1/auth/register`, and `POST /api/v1/orders` with HTTP `429`.
+- **Frontend Tests**: Added Vitest + React Testing Library + `@testing-library/jest-dom` + `@testing-library/user-event` + `jsdom` with 9 behavioral tests (`src/test/TradeX.test.tsx`) and Node 26 `localStorage` test shim.
+- **Market Data Fix**: Detected `301` redirect from `api.frankfurter.app` during live connectivity test and updated default FX base URL to `https://api.frankfurter.dev/v1` (verified live ECB `USD/INR`).
+- **Verification**: Backend `13/13 PASS`, Frontend `9/9 PASS`, Vite build `PASS`, Docker Compose YAML valid (`29.10.2`), Coinbase & Frankfurter live host connectivity `PASS`. Created `artifacts/final/TRADEX_ACCEPTANCE_REPORT.md`.
+
 ## 1.0.1 — 2026-12-25 (Comprehensive Audit Fixes)
 - **Security**: Fixed IDOR in `WatchlistController.removeItem` (now verifies `item.watchlistId` matches owned watchlist); added JSON `401 Unauthorized` entry point; clamped ledger pagination `size` to `[1, 200]`.
 - **Financial Integrity**: Fixed `AccountService.resetAccount` to cancel pending orders and write off active holdings via balanced `ACCOUNT_RESET_HOLDING` ledger entries; fixed `ExecutionEngineService.modifyOrder` to recalculate and lock `reservedBalance`; added 2 bps slippage reservation buffer on `BUY MARKET`; split `SELL` ledger entries into `TRADE_SELL_COST`, `TRADE_SELL_GAIN`/`LOSS`, and `TRADE_CHARGES`; validated `GTT` limit price.
