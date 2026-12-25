@@ -1,0 +1,718 @@
+{
+  "counts": {
+    "buttons": 32,
+    "inputs": 21,
+    "selects": 4,
+    "textareas": 2,
+    "links": 8,
+    "navlinks": 2
+  },
+  "elements": [
+    {
+      "file": "components/layout/AppShell.tsx",
+      "line": 124,
+      "type": "button",
+      "snippet": "<button onClick={toggleTheme} className=\"flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-xs b"
+    },
+    {
+      "file": "components/layout/AppShell.tsx",
+      "line": 131,
+      "type": "button",
+      "snippet": "<button onClick={handleLogout} className=\"flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-xs bg-rose"
+    },
+    {
+      "file": "components/layout/AppShell.tsx",
+      "line": 148,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "components/layout/AppShell.tsx",
+      "line": 181,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "components/layout/AppShell.tsx",
+      "line": 100,
+      "type": "NavLink",
+      "snippet": "<NavLink key={to} to={to} end={to === '/'} className={({ isActive }) =>"
+    },
+    {
+      "file": "components/layout/AppShell.tsx",
+      "line": 154,
+      "type": "NavLink",
+      "snippet": "<NavLink key={to} to={to} end={to === '/'} onClick={() =>"
+    },
+    {
+      "file": "pages/DashboardPage.tsx",
+      "line": 36,
+      "type": "Link",
+      "snippet": "<Link to=\"/trading\" className=\"inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-4"
+    },
+    {
+      "file": "pages/DashboardPage.tsx",
+      "line": 104,
+      "type": "Link",
+      "snippet": "<Link key={i.id} to={`/trading?symbol=${i.symbol}&exchange=${i.exchangeCode}`} className=\"flex items-center justify-betw"
+    },
+    {
+      "file": "pages/DashboardPage.tsx",
+      "line": 125,
+      "type": "Link",
+      "snippet": "<Link key={i.id} to={`/trading?symbol=${i.symbol}&exchange=${i.exchangeCode}`} className=\"flex items-center justify-betw"
+    },
+    {
+      "file": "pages/HeatmapPage.tsx",
+      "line": 43,
+      "type": "button",
+      "snippet": "<button key={ex || 'ALL'} onClick={() =>"
+    },
+    {
+      "file": "pages/HeatmapPage.tsx",
+      "line": 55,
+      "type": "Link",
+      "snippet": "<Link key={`${it.exchangeCode}-${it.symbol}`} to={`/trading?symbol=${it.symbol}&exchange=${it.exchangeCode}`} className="
+    },
+    {
+      "file": "pages/JournalPage.tsx",
+      "line": 47,
+      "type": "button",
+      "snippet": "<button type=\"submit\" className=\"px-4 py-2 rounded bg-emerald-500 text-slate-950 font-semibold text-xs\">"
+    },
+    {
+      "file": "pages/JournalPage.tsx",
+      "line": 42,
+      "type": "input",
+      "snippet": "<input value={symbol} onChange={(e) =>"
+    },
+    {
+      "file": "pages/JournalPage.tsx",
+      "line": 43,
+      "type": "input",
+      "snippet": "<input value={strategy} onChange={(e) =>"
+    },
+    {
+      "file": "pages/JournalPage.tsx",
+      "line": 45,
+      "type": "textarea",
+      "snippet": "<textarea value={entryReason} onChange={(e) =>"
+    },
+    {
+      "file": "pages/JournalPage.tsx",
+      "line": 46,
+      "type": "textarea",
+      "snippet": "<textarea value={lessonsLearned} onChange={(e) =>"
+    },
+    {
+      "file": "pages/LearningPage.tsx",
+      "line": 104,
+      "type": "button",
+      "snippet": "<button key={m.id} onClick={() =>"
+    },
+    {
+      "file": "pages/LearningPage.tsx",
+      "line": 122,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/LoginPage.tsx",
+      "line": 90,
+      "type": "button",
+      "snippet": "<button type=\"submit\" disabled={loading} className=\"w-full rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950"
+    },
+    {
+      "file": "pages/LoginPage.tsx",
+      "line": 64,
+      "type": "input",
+      "snippet": "<input id=\"login-email\" name=\"emailOrUsername\" type=\"text\" autoComplete=\"username\" required value={emailOrUsername} onCh"
+    },
+    {
+      "file": "pages/LoginPage.tsx",
+      "line": 78,
+      "type": "input",
+      "snippet": "<input id=\"login-password\" name=\"password\" type=\"password\" autoComplete=\"current-password\" required value={password} onC"
+    },
+    {
+      "file": "pages/LoginPage.tsx",
+      "line": 101,
+      "type": "Link",
+      "snippet": "<Link to=\"/register\" className=\"text-emerald-400 hover:underline font-medium\">"
+    },
+    {
+      "file": "pages/MarketsPage.tsx",
+      "line": 38,
+      "type": "button",
+      "snippet": "<button key={ex} onClick={() =>"
+    },
+    {
+      "file": "pages/MarketsPage.tsx",
+      "line": 33,
+      "type": "input",
+      "snippet": "<input value={q} onChange={(e) =>"
+    },
+    {
+      "file": "pages/MarketsPage.tsx",
+      "line": 77,
+      "type": "Link",
+      "snippet": "<Link to={`/trading?symbol=${i.symbol}&exchange=${i.exchangeCode}`} className=\"text-emerald-400 hover:underline font-med"
+    },
+    {
+      "file": "pages/OrdersPage.tsx",
+      "line": 50,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/RegisterPage.tsx",
+      "line": 98,
+      "type": "button",
+      "snippet": "<button type=\"submit\" disabled={loading} className=\"w-full rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950"
+    },
+    {
+      "file": "pages/RegisterPage.tsx",
+      "line": 73,
+      "type": "input",
+      "snippet": "<input id=\"reg-fullname\" name=\"fullName\" type=\"text\" autoComplete=\"name\" required value={fullName} onChange={(e) =>"
+    },
+    {
+      "file": "pages/RegisterPage.tsx",
+      "line": 79,
+      "type": "input",
+      "snippet": "<input id=\"reg-username\" name=\"username\" type=\"text\" autoComplete=\"username\" required minLength={3} value={username} onC"
+    },
+    {
+      "file": "pages/RegisterPage.tsx",
+      "line": 84,
+      "type": "input",
+      "snippet": "<input id=\"reg-capital\" name=\"initialCapital\" type=\"number\" min={10000} step={10000} value={initialCapital} onChange={(e"
+    },
+    {
+      "file": "pages/RegisterPage.tsx",
+      "line": 90,
+      "type": "input",
+      "snippet": "<input id=\"reg-email\" name=\"email\" type=\"email\" autoComplete=\"email\" required value={email} onChange={(e) =>"
+    },
+    {
+      "file": "pages/RegisterPage.tsx",
+      "line": 95,
+      "type": "input",
+      "snippet": "<input id=\"reg-password\" name=\"password\" type=\"password\" autoComplete=\"new-password\" required minLength={8} value={passw"
+    },
+    {
+      "file": "pages/RegisterPage.tsx",
+      "line": 106,
+      "type": "Link",
+      "snippet": "<Link to=\"/login\" className=\"text-emerald-400 hover:underline font-medium\">"
+    },
+    {
+      "file": "pages/RiskCalculatorPage.tsx",
+      "line": 72,
+      "type": "button",
+      "snippet": "<button type=\"submit\" className=\"w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibo"
+    },
+    {
+      "file": "pages/RiskCalculatorPage.tsx",
+      "line": 56,
+      "type": "input",
+      "snippet": "<input id={`risk-${key}`} name={key} type=\"number\" step=\"any\" value={form[key]} onChange={(e) =>"
+    },
+    {
+      "file": "pages/RiskCalculatorPage.tsx",
+      "line": 63,
+      "type": "select",
+      "snippet": "<select id=\"risk-exchange\" name=\"exchangeCode\" value={form.exchangeCode} onChange={(e) =>"
+    },
+    {
+      "file": "pages/SettingsPage.tsx",
+      "line": 45,
+      "type": "button",
+      "snippet": "<button type=\"submit\" className=\"px-4 py-2 rounded bg-amber-500 text-slate-950 font-semibold text-xs\">"
+    },
+    {
+      "file": "pages/SettingsPage.tsx",
+      "line": 38,
+      "type": "input",
+      "snippet": "<input id=\"reset-capital\" name=\"newCapital\" type=\"number\" min=\"10000\" step=\"10000\" value={newCapital} onChange={(e) =>"
+    },
+    {
+      "file": "pages/SettingsPage.tsx",
+      "line": 42,
+      "type": "input",
+      "snippet": "<input id=\"reset-confirm\" name=\"confirmed\" type=\"checkbox\" checked={confirmed} onChange={(e) =>"
+    },
+    {
+      "file": "pages/SimulationPage.tsx",
+      "line": 78,
+      "type": "button",
+      "snippet": "<button onClick={start} className=\"inline-flex items-center gap-1 px-3 py-1.5 rounded bg-emerald-500 text-slate-950 font"
+    },
+    {
+      "file": "pages/SimulationPage.tsx",
+      "line": 101,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/SimulationPage.tsx",
+      "line": 104,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/SimulationPage.tsx",
+      "line": 106,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/SimulationPage.tsx",
+      "line": 107,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/SimulationPage.tsx",
+      "line": 74,
+      "type": "input",
+      "snippet": "<input value={symbol} onChange={(e) =>"
+    },
+    {
+      "file": "pages/SimulationPage.tsx",
+      "line": 105,
+      "type": "input",
+      "snippet": "<input type=\"number\" min=\"1\" value={qty} onChange={(e) =>"
+    },
+    {
+      "file": "pages/SimulationPage.tsx",
+      "line": 75,
+      "type": "select",
+      "snippet": "<select value={exchangeCode} onChange={(e) =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 141,
+      "type": "button",
+      "snippet": "<button key={ex} onClick={() =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 158,
+      "type": "button",
+      "snippet": "<button key={inst.id} onClick={() =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 206,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 210,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 229,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 233,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 292,
+      "type": "button",
+      "snippet": "<button type=\"submit\" disabled={submitting || !selected} className={`w-full rounded-lg py-2.5 text-xs font-bold transiti"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 308,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 312,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 344,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 128,
+      "type": "input",
+      "snippet": "<input id=\"terminal-symbol-search\" name=\"symbolSearch\" type=\"search\" autoComplete=\"off\" value={search} onChange={(e) =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 252,
+      "type": "input",
+      "snippet": "<input id=\"order-qty\" name=\"quantity\" type=\"number\" step=\"any\" min=\"0.0001\" required value={qty} onChange={(e) =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 258,
+      "type": "input",
+      "snippet": "<input id=\"order-limit-price\" name=\"limitPrice\" type=\"number\" step=\"any\" required value={limitPrice} onChange={(e) =>"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 265,
+      "type": "input",
+      "snippet": "<input id=\"order-trigger-price\" name=\"triggerPrice\" type=\"number\" step=\"any\" required value={triggerPrice} onChange={(e)"
+    },
+    {
+      "file": "pages/TradingTerminalPage.tsx",
+      "line": 242,
+      "type": "select",
+      "snippet": "<select id=\"order-type\" name=\"orderType\" value={orderType} onChange={(e) =>"
+    },
+    {
+      "file": "pages/WatchlistsPage.tsx",
+      "line": 54,
+      "type": "button",
+      "snippet": "<button type=\"submit\" className=\"inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 fon"
+    },
+    {
+      "file": "pages/WatchlistsPage.tsx",
+      "line": 65,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/WatchlistsPage.tsx",
+      "line": 78,
+      "type": "button",
+      "snippet": "<button onClick={() =>"
+    },
+    {
+      "file": "pages/WatchlistsPage.tsx",
+      "line": 52,
+      "type": "input",
+      "snippet": "<input value={name} onChange={(e) =>"
+    },
+    {
+      "file": "pages/WatchlistsPage.tsx",
+      "line": 68,
+      "type": "input",
+      "snippet": "<input value={symbol} onChange={(e) =>"
+    },
+    {
+      "file": "pages/WatchlistsPage.tsx",
+      "line": 70,
+      "type": "select",
+      "snippet": "<select value={exchange} onChange={(e) =>"
+    },
+    {
+      "file": "pages/WatchlistsPage.tsx",
+      "line": 82,
+      "type": "Link",
+      "snippet": "<Link key={it.id} to={`/trading?symbol=${it.symbol}&exchange=${it.exchangeCode}`} className=\"flex items-center justify-b"
+    }
+  ],
+  "endpoints": [
+    {
+      "file": "com/tradex/account/controller/AccountController.java",
+      "method": "GET",
+      "path": "/api/v1/account"
+    },
+    {
+      "file": "com/tradex/account/controller/AccountController.java",
+      "method": "GET",
+      "path": "/api/v1/account/balance"
+    },
+    {
+      "file": "com/tradex/account/controller/AccountController.java",
+      "method": "POST",
+      "path": "/api/v1/account/reset"
+    },
+    {
+      "file": "com/tradex/account/controller/AccountController.java",
+      "method": "GET",
+      "path": "/api/v1/account/resets"
+    },
+    {
+      "file": "com/tradex/account/controller/AccountController.java",
+      "method": "GET",
+      "path": "/api/v1/account/ledger"
+    },
+    {
+      "file": "com/tradex/analytics/controller/AnalyticsController.java",
+      "method": "GET",
+      "path": "/api/v1/analytics/performance"
+    },
+    {
+      "file": "com/tradex/analytics/controller/AnalyticsController.java",
+      "method": "GET",
+      "path": "/api/v1/analytics/coach"
+    },
+    {
+      "file": "com/tradex/auth/controller/AuthController.java",
+      "method": "POST",
+      "path": "/api/v1/auth/register"
+    },
+    {
+      "file": "com/tradex/auth/controller/AuthController.java",
+      "method": "POST",
+      "path": "/api/v1/auth/login"
+    },
+    {
+      "file": "com/tradex/auth/controller/AuthController.java",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh"
+    },
+    {
+      "file": "com/tradex/auth/controller/AuthController.java",
+      "method": "POST",
+      "path": "/api/v1/auth/logout"
+    },
+    {
+      "file": "com/tradex/auth/controller/AuthController.java",
+      "method": "GET",
+      "path": "/api/v1/auth/me"
+    },
+    {
+      "file": "com/tradex/auth/controller/AuthController.java",
+      "method": "POST",
+      "path": "/api/v1/auth/forgot-password"
+    },
+    {
+      "file": "com/tradex/auth/controller/AuthController.java",
+      "method": "POST",
+      "path": "/api/v1/auth/reset-password"
+    },
+    {
+      "file": "com/tradex/backtesting/controller/SimulationController.java",
+      "method": "GET",
+      "path": "/api/v1/simulation/sessions"
+    },
+    {
+      "file": "com/tradex/backtesting/controller/SimulationController.java",
+      "method": "POST",
+      "path": "/api/v1/simulation/sessions"
+    },
+    {
+      "file": "com/tradex/backtesting/controller/SimulationController.java",
+      "method": "GET",
+      "path": "/api/v1/simulation/sessions/{id}"
+    },
+    {
+      "file": "com/tradex/backtesting/controller/SimulationController.java",
+      "method": "POST",
+      "path": "/api/v1/simulation/sessions/{id}/step"
+    },
+    {
+      "file": "com/tradex/backtesting/controller/SimulationController.java",
+      "method": "POST",
+      "path": "/api/v1/simulation/sessions/{id}/orders"
+    },
+    {
+      "file": "com/tradex/backtesting/controller/SimulationController.java",
+      "method": "DELETE",
+      "path": "/api/v1/simulation/sessions/{id}"
+    },
+    {
+      "file": "com/tradex/currency/controller/FxController.java",
+      "method": "GET",
+      "path": "/api/v1/fx/rates"
+    },
+    {
+      "file": "com/tradex/instrument/controller/InstrumentController.java",
+      "method": "GET",
+      "path": "/api/v1/instruments"
+    },
+    {
+      "file": "com/tradex/instrument/controller/InstrumentController.java",
+      "method": "GET",
+      "path": "/api/v1/instruments/search"
+    },
+    {
+      "file": "com/tradex/instrument/controller/InstrumentController.java",
+      "method": "GET",
+      "path": "/api/v1/instruments/{id}"
+    },
+    {
+      "file": "com/tradex/journal/controller/JournalController.java",
+      "method": "GET",
+      "path": "/api/v1/journal"
+    },
+    {
+      "file": "com/tradex/journal/controller/JournalController.java",
+      "method": "POST",
+      "path": "/api/v1/journal"
+    },
+    {
+      "file": "com/tradex/journal/controller/JournalController.java",
+      "method": "PUT",
+      "path": "/api/v1/journal/{id}"
+    },
+    {
+      "file": "com/tradex/journal/controller/JournalController.java",
+      "method": "DELETE",
+      "path": "/api/v1/journal/{id}"
+    },
+    {
+      "file": "com/tradex/learning/controller/LearningController.java",
+      "method": "GET",
+      "path": "/api/v1/learning/modules"
+    },
+    {
+      "file": "com/tradex/learning/controller/LearningController.java",
+      "method": "GET",
+      "path": "/api/v1/learning/progress"
+    },
+    {
+      "file": "com/tradex/learning/controller/LearningController.java",
+      "method": "POST",
+      "path": "/api/v1/learning/progress"
+    },
+    {
+      "file": "com/tradex/market/controller/MarketController.java",
+      "method": "GET",
+      "path": "/api/v1/markets"
+    },
+    {
+      "file": "com/tradex/market/controller/MarketController.java",
+      "method": "GET",
+      "path": "/api/v1/markets/status"
+    },
+    {
+      "file": "com/tradex/market/controller/MarketController.java",
+      "method": "GET",
+      "path": "/api/v1/markets/indices"
+    },
+    {
+      "file": "com/tradex/market/controller/MarketController.java",
+      "method": "GET",
+      "path": "/api/v1/market/quotes/{symbol}"
+    },
+    {
+      "file": "com/tradex/market/controller/MarketController.java",
+      "method": "GET",
+      "path": "/api/v1/market/candles/{symbol}"
+    },
+    {
+      "file": "com/tradex/market/controller/MarketController.java",
+      "method": "GET",
+      "path": "/api/v1/market/depth/{symbol}"
+    },
+    {
+      "file": "com/tradex/market/controller/MarketController.java",
+      "method": "GET",
+      "path": "/api/v1/market/heatmap"
+    },
+    {
+      "file": "com/tradex/news/controller/ResearchController.java",
+      "method": "GET",
+      "path": "/api/v1/news"
+    },
+    {
+      "file": "com/tradex/news/controller/ResearchController.java",
+      "method": "GET",
+      "path": "/api/v1/calendar"
+    },
+    {
+      "file": "com/tradex/order/controller/OrderController.java",
+      "method": "POST",
+      "path": "/api/v1/orders"
+    },
+    {
+      "file": "com/tradex/order/controller/OrderController.java",
+      "method": "GET",
+      "path": "/api/v1/orders"
+    },
+    {
+      "file": "com/tradex/order/controller/OrderController.java",
+      "method": "GET",
+      "path": "/api/v1/orders/{id}"
+    },
+    {
+      "file": "com/tradex/order/controller/OrderController.java",
+      "method": "GET",
+      "path": "/api/v1/orders/{id}/events"
+    },
+    {
+      "file": "com/tradex/order/controller/OrderController.java",
+      "method": "PUT",
+      "path": "/api/v1/orders/{id}/modify"
+    },
+    {
+      "file": "com/tradex/order/controller/OrderController.java",
+      "method": "POST",
+      "path": "/api/v1/orders/{id}/cancel"
+    },
+    {
+      "file": "com/tradex/order/controller/TradeController.java",
+      "method": "GET",
+      "path": "/api/v1/trades"
+    },
+    {
+      "file": "com/tradex/order/controller/TradeController.java",
+      "method": "GET",
+      "path": "/api/v1/trades/{id}"
+    },
+    {
+      "file": "com/tradex/portfolio/controller/PortfolioController.java",
+      "method": "GET",
+      "path": "/api/v1/portfolio"
+    },
+    {
+      "file": "com/tradex/portfolio/controller/PortfolioController.java",
+      "method": "GET",
+      "path": "/api/v1/portfolio/holdings"
+    },
+    {
+      "file": "com/tradex/portfolio/controller/PortfolioController.java",
+      "method": "GET",
+      "path": "/api/v1/portfolio/positions"
+    },
+    {
+      "file": "com/tradex/risk/controller/RiskController.java",
+      "method": "POST",
+      "path": "/api/v1/risk/calculate"
+    },
+    {
+      "file": "com/tradex/watchlist/controller/WatchlistController.java",
+      "method": "GET",
+      "path": "/api/v1/watchlists"
+    },
+    {
+      "file": "com/tradex/watchlist/controller/WatchlistController.java",
+      "method": "POST",
+      "path": "/api/v1/watchlists"
+    },
+    {
+      "file": "com/tradex/watchlist/controller/WatchlistController.java",
+      "method": "PUT",
+      "path": "/api/v1/watchlists/{id}"
+    },
+    {
+      "file": "com/tradex/watchlist/controller/WatchlistController.java",
+      "method": "DELETE",
+      "path": "/api/v1/watchlists/{id}"
+    },
+    {
+      "file": "com/tradex/watchlist/controller/WatchlistController.java",
+      "method": "POST",
+      "path": "/api/v1/watchlists/{id}/items"
+    },
+    {
+      "file": "com/tradex/watchlist/controller/WatchlistController.java",
+      "method": "DELETE",
+      "path": "/api/v1/watchlists/{id}/items/{itemId}"
+    }
+  ]
+}
