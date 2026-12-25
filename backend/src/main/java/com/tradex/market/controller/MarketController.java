@@ -95,7 +95,8 @@ public class MarketController {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("symbol", inst.getSymbol());
         payload.put("exchangeCode", inst.getExchangeCode());
-        payload.put("timeframe", timeframe);
+        payload.put("requestedTimeframe", timeframe);
+        payload.put("timeframe", "1D");
         payload.put("source", list.isEmpty() ? "UNAVAILABLE" : list.get(0).getSource());
         payload.put("candles", list.stream().map(c -> Map.of(
                 "time", c.getOpenTime().getEpochSecond(),

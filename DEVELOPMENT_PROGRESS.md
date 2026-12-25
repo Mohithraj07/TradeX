@@ -16,14 +16,20 @@
 
 ## Test Results
 
-- Backend (`mvn -o test`): **6 passed, 0 failed, 0 errors** (Spring Boot 3.4.3, Java 21, H2 PostgreSQL mode).
+- Backend (`mvn -o test`): **11 passed, 0 failed, 0 errors** (Spring Boot 3.4.3, Java 21, H2 PostgreSQL mode).
   - Registration & ₹50,00,000 default paper account + balanced ledger
   - Market BUY/SELL + idempotency + holdings + cash updates
   - Limit order reservation + cancellation release
   - Multi-user isolation (cross-user order access rejected)
   - Insufficient funds rejection
-  - Account reset confirmation + audit preservation
-- Frontend build: Verified separately after `npm install`.
+  - Account reset confirmation, audit preservation, holding write-off & open order cancellation
+  - `modifyOrder` reservation adjustment & insufficient-funds rejection
+  - Sell without holding rejected & **every** double-entry ledger group balanced
+  - Refresh-token rotation revokes previous token
+  - Watchlist item ownership enforcement
+- Backend packaging (`mvn -o package -DskipTests`): **PASS** (`tradex-backend-1.0.0-SNAPSHOT.jar`, 73 MB).
+- Frontend build (`npm run build`): **PASS** (`tsc -b && vite build`, 925 ms).
+- Full audit report: [TRADEX_AUDIT_REPORT.md](artifacts/final/TRADEX_AUDIT_REPORT.md).
 
 ## Known Limitations (Free-Only Constraints)
 

@@ -6,8 +6,13 @@ import com.tradex.account.entity.AccountReset;
 import com.tradex.account.entity.TradingAccount;
 import com.tradex.account.repository.AccountResetRepository;
 import com.tradex.account.repository.TradingAccountRepository;
+import com.tradex.common.enums.OrderStatus;
 import com.tradex.common.exception.TradeXException;
 import com.tradex.ledger.service.LedgerService;
+import com.tradex.order.entity.Order;
+import com.tradex.order.repository.OrderRepository;
+import com.tradex.portfolio.entity.Holding;
+import com.tradex.portfolio.repository.HoldingRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,6 +28,8 @@ public class AccountService {
 
     private final TradingAccountRepository accountRepository;
     private final AccountResetRepository resetRepository;
+    private final OrderRepository orderRepository;
+    private final HoldingRepository holdingRepository;
     private final LedgerService ledgerService;
     private final BigDecimal defaultInitialCapital;
     private final String defaultBaseCurrency;
@@ -30,11 +37,15 @@ public class AccountService {
     public AccountService(
             TradingAccountRepository accountRepository,
             AccountResetRepository resetRepository,
+            OrderRepository orderRepository,
+            HoldingRepository holdingRepository,
             LedgerService ledgerService,
             @Value("${tradex.trading.default-initial-capital:5000000.00}") BigDecimal defaultInitialCapital,
             @Value("${tradex.trading.default-base-currency:INR}") String defaultBaseCurrency) {
         this.accountRepository = accountRepository;
         this.resetRepository = resetRepository;
+        this.orderRepository = orderRepository;
+        this.holdingRepository = holdingRepository;
         this.ledgerService = ledgerService;
         this.defaultInitialCapital = defaultInitialCapital;
         this.defaultBaseCurrency = defaultBaseCurrency;
@@ -107,8 +118,39 @@ public class AccountService {
         audit.setReason(req.reason() == null || req.reason().isBlank() ? "User-initiated paper account reset" : req.reason());
         resetRepository.save(audit);
 
+        // Cancel all pending orders so reservations cannot leak after reset
+        List<Order> userOrders = orderRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        for (Order o : userOrders) {
+            if (o.getStatus() == OrderStatus.OPEN || o.getStatus() == OrderStatus.TRIGGER_PENDING || o.getStatus() == OrderStatus.PARTIALLY_FILLED) {
+                o.setStatus(OrderStatus.CANCELLED);
+                o.setReservedAmountInr(BigDecimal.ZERO);
+                orderRepository.save(o);
+            }
+        }
+
+        // Write off active holdings cleanly into the immutable ledger so reset cannot create free securities + cash
+        List<Holding> holdings = holdingRepository.findByUserIdAndAccountIdOrderBySymbolAsc(userId, account.getId());
+        for (Holding h : holdings) {
+            if (h.getQuantity().compareTo(BigDecimal.ZERO) > 0 || h.getInvestedAmountInr().compareTo(BigDecimal.ZERO) > 0) {
+                if (h.getInvestedAmountInr().compareTo(BigDecimal.ZERO) > 0) {
+                    ledgerService.recordDoubleEntry(
+                            account.getId(), userId, "ACCOUNT_RESET_HOLDING", audit.getId(),
+                            "VIRTUAL_CAPITAL_EQUITY", "HOLDINGS_ASSET", h.getInvestedAmountInr(), account.getBaseCurrency(),
+                            "Paper account reset cleared holding " + h.getSymbol() + " (" + h.getQuantity().stripTrailingZeros().toPlainString() + ")"
+                    );
+                }
+                h.setQuantity(BigDecimal.ZERO);
+                h.setReservedQuantity(BigDecimal.ZERO);
+                h.setAvgBuyPrice(BigDecimal.ZERO);
+                h.setInvestedAmount(BigDecimal.ZERO);
+                h.setInvestedAmountInr(BigDecimal.ZERO);
+                holdingRepository.save(h);
+            }
+        }
+
         // Preserve audit ledger — append adjustment entry rather than deleting records
-        BigDecimal delta = newCapital.subtract(previousAvailable);
+        BigDecimal totalCashBefore = previousAvailable.add(account.getReservedBalance());
+        BigDecimal delta = newCapital.subtract(totalCashBefore);
         if (delta.compareTo(BigDecimal.ZERO) > 0) {
             ledgerService.recordDoubleEntry(
                     account.getId(), userId, "ACCOUNT_RESET", audit.getId(),

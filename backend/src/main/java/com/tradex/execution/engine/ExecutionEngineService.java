@@ -89,7 +89,7 @@ public class ExecutionEngineService {
         if (req.quantity().compareTo(inst.getMinQuantity()) < 0) {
             throw new TradeXException("Minimum quantity for " + inst.getSymbol() + " is " + inst.getMinQuantity(), HttpStatus.BAD_REQUEST);
         }
-        if ((req.orderType() == OrderType.LIMIT || req.orderType() == OrderType.STOP_LIMIT)
+        if ((req.orderType() == OrderType.LIMIT || req.orderType() == OrderType.STOP_LIMIT || req.orderType() == OrderType.GTT)
                 && (req.limitPrice() == null || req.limitPrice().compareTo(BigDecimal.ZERO) <= 0)) {
             throw new TradeXException("Limit price is required for " + req.orderType() + " orders", HttpStatus.BAD_REQUEST);
         }
@@ -106,6 +106,10 @@ public class ExecutionEngineService {
 
         BigDecimal fxRate = fxService.getRateToInr(inst.getCurrency());
         BigDecimal refPrice = determineReferencePrice(req, quote);
+        if (req.orderType() == OrderType.MARKET && req.side() == OrderSide.BUY) {
+            // Reserve 2 bps slippage buffer so exact-balance market buys never fail at fill time
+            refPrice = refPrice.multiply(BigDecimal.ONE.add(SLIPPAGE_FACTOR)).setScale(6, RoundingMode.HALF_UP);
+        }
         BigDecimal grossValue = refPrice.multiply(req.quantity()).setScale(4, RoundingMode.HALF_UP);
         ChargesCalculationService.ChargesBreakdown estCharges = chargesService.calculate(inst.getExchangeCode(), req.side(), grossValue);
         BigDecimal totalEstInr = grossValue.add(estCharges.totalCharges()).multiply(fxRate).setScale(4, RoundingMode.HALF_UP);
@@ -204,14 +208,38 @@ public class ExecutionEngineService {
         if (order.getStatus() != OrderStatus.OPEN && order.getStatus() != OrderStatus.TRIGGER_PENDING) {
             throw new TradeXException("Only OPEN or TRIGGER_PENDING orders can be modified", HttpStatus.BAD_REQUEST);
         }
-        if (req.limitPrice() != null && req.limitPrice().compareTo(BigDecimal.ZERO) > 0) {
-            order.setLimitPrice(req.limitPrice());
+        BigDecimal newLimit = (req.limitPrice() != null && req.limitPrice().compareTo(BigDecimal.ZERO) > 0)
+                ? req.limitPrice() : order.getLimitPrice();
+        BigDecimal newTrigger = (req.triggerPrice() != null && req.triggerPrice().compareTo(BigDecimal.ZERO) > 0)
+                ? req.triggerPrice() : order.getTriggerPrice();
+        BigDecimal newQty = (req.quantity() != null && req.quantity().compareTo(BigDecimal.ZERO) > 0)
+                ? req.quantity().setScale(8, RoundingMode.HALF_UP) : order.getQuantity();
+
+        if (order.getSide() == OrderSide.BUY && newLimit != null) {
+            TradingAccount account = accountRepository.findByUserIdForUpdate(userId)
+                    .orElseThrow(() -> new TradeXException("Trading account not found", HttpStatus.NOT_FOUND));
+            BigDecimal fxRate = fxService.getRateToInr(order.getCurrency());
+            BigDecimal newGross = newLimit.multiply(newQty).setScale(4, RoundingMode.HALF_UP);
+            ChargesCalculationService.ChargesBreakdown newCharges = chargesService.calculate(order.getExchangeCode(), OrderSide.BUY, newGross);
+            BigDecimal newReservedInr = newGross.add(newCharges.totalCharges()).multiply(fxRate).setScale(4, RoundingMode.HALF_UP);
+            BigDecimal oldReservedInr = order.getReservedAmountInr();
+            BigDecimal diff = newReservedInr.subtract(oldReservedInr);
+            if (diff.compareTo(BigDecimal.ZERO) > 0 && account.getAvailableBalance().compareTo(diff) < 0) {
+                throw new TradeXException("Insufficient available balance to increase order value", HttpStatus.BAD_REQUEST);
+            }
+            account.setAvailableBalance(account.getAvailableBalance().subtract(diff));
+            account.setReservedBalance(account.getReservedBalance().add(diff).max(BigDecimal.ZERO));
+            order.setReservedAmountInr(newReservedInr);
+            order.setEstimatedCharges(newCharges.totalCharges().multiply(fxRate).setScale(4, RoundingMode.HALF_UP));
+            accountRepository.save(account);
         }
-        if (req.triggerPrice() != null && req.triggerPrice().compareTo(BigDecimal.ZERO) > 0) {
-            order.setTriggerPrice(req.triggerPrice());
-        }
+
+        order.setQuantity(newQty);
+        order.setRemainingQuantity(newQty.subtract(order.getFilledQuantity()).max(BigDecimal.ZERO));
+        order.setLimitPrice(newLimit);
+        order.setTriggerPrice(newTrigger);
         order = orderRepository.save(order);
-        recordEvent(order, "MODIFIED", order.getStatus().name(), order.getStatus().name(), "Order parameters updated");
+        recordEvent(order, "MODIFIED", order.getStatus().name(), order.getStatus().name(), "Order parameters and reservations updated");
         return order;
     }
 
@@ -313,9 +341,28 @@ public class ExecutionEngineService {
             account.setAvailableBalance(account.getAvailableBalance().add(netProceedsInr));
             account.setRealizedPnl(account.getRealizedPnl().add(realizedPnlInr));
 
-            ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_SELL", order.getId(),
-                    "CASH_AVAILABLE", "HOLDINGS_ASSET", netProceedsInr, "INR",
-                    "SELL " + qty.stripTrailingZeros().toPlainString() + " " + order.getSymbol() + " @ " + execPrice);
+            // Proper double-entry ledger split:
+            // 1. Move cost basis from HOLDINGS_ASSET to CASH_AVAILABLE
+            ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_SELL_COST", order.getId(),
+                    "CASH_AVAILABLE", "HOLDINGS_ASSET", costBasisInr, "INR",
+                    "SELL cost basis release for " + qty.stripTrailingZeros().toPlainString() + " " + order.getSymbol());
+            // 2. Record gross gain or loss against REALIZED_PNL
+            BigDecimal grossGainOrLoss = grossValueInr.subtract(costBasisInr).setScale(4, RoundingMode.HALF_UP);
+            if (grossGainOrLoss.compareTo(BigDecimal.ZERO) > 0) {
+                ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_SELL_GAIN", order.getId(),
+                        "CASH_AVAILABLE", "REALIZED_PNL", grossGainOrLoss, "INR",
+                        "Realized gain on SELL " + order.getSymbol() + " @ " + execPrice);
+            } else if (grossGainOrLoss.compareTo(BigDecimal.ZERO) < 0) {
+                ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_SELL_LOSS", order.getId(),
+                        "REALIZED_PNL", "CASH_AVAILABLE", grossGainOrLoss.abs(), "INR",
+                        "Realized loss on SELL " + order.getSymbol() + " @ " + execPrice);
+            }
+            // 3. Record simulated charges expense
+            if (totalChargesInr.compareTo(BigDecimal.ZERO) > 0) {
+                ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_CHARGES", order.getId(),
+                        "TRADING_CHARGES_EXPENSE", "CASH_AVAILABLE", totalChargesInr, "INR",
+                        "Simulated charges for SELL " + order.getSymbol());
+            }
         }
 
         accountRepository.save(account);

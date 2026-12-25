@@ -60,8 +60,10 @@ public class AccountController {
     public ApiResponse<Page<LedgerEntry>> getLedger(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(200, Math.max(1, size));
         var userId = SecurityUtils.currentUserId();
         var account = accountService.getAccountEntity(userId);
-        return ApiResponse.ok(ledgerService.getAccountLedger(userId, account.getId(), PageRequest.of(page, size)));
+        return ApiResponse.ok(ledgerService.getAccountLedger(userId, account.getId(), PageRequest.of(safePage, safeSize)));
     }
 }

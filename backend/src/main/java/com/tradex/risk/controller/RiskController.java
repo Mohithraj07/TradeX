@@ -22,11 +22,24 @@ public class RiskController {
 
     @PostMapping("/calculate")
     public ApiResponse<Map<String, Object>> calculate(@RequestBody Map<String, String> body) {
-        BigDecimal entry = new BigDecimal(body.getOrDefault("entryPrice", "0"));
-        BigDecimal stopLoss = new BigDecimal(body.getOrDefault("stopLossPrice", "0"));
-        BigDecimal target = new BigDecimal(body.getOrDefault("targetPrice", "0"));
-        BigDecimal capital = new BigDecimal(body.getOrDefault("accountCapital", "5000000"));
-        BigDecimal riskPct = new BigDecimal(body.getOrDefault("riskPercent", "1"));
+        BigDecimal entry;
+        BigDecimal stopLoss;
+        BigDecimal target;
+        BigDecimal capital;
+        BigDecimal riskPct;
+        try {
+            entry = new BigDecimal(body.getOrDefault("entryPrice", "0"));
+            stopLoss = new BigDecimal(body.getOrDefault("stopLossPrice", "0"));
+            target = new BigDecimal(body.getOrDefault("targetPrice", "0"));
+            capital = new BigDecimal(body.getOrDefault("accountCapital", "5000000"));
+            riskPct = new BigDecimal(body.getOrDefault("riskPercent", "1"));
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("All numeric risk calculator fields must be valid decimal numbers");
+        }
+        if (entry.compareTo(BigDecimal.ZERO) <= 0 || capital.compareTo(BigDecimal.ZERO) <= 0
+                || riskPct.compareTo(BigDecimal.ZERO) < 0 || riskPct.compareTo(new BigDecimal("100")) > 0) {
+            throw new IllegalArgumentException("Entry price and capital must be positive, and riskPercent must be between 0 and 100");
+        }
         String exchange = body.getOrDefault("exchangeCode", "NSE");
 
         BigDecimal riskPerShare = entry.subtract(stopLoss).abs().setScale(4, RoundingMode.HALF_UP);

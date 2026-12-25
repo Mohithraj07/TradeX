@@ -99,6 +99,8 @@ public class SimulationController {
             if (s.qty.compareTo(BigDecimal.ZERO) == 0) s.avgPrice = BigDecimal.ZERO;
             s.cash = s.cash.add(value);
             s.orders.add(Map.of("barIndex", s.barIndex, "side", "SELL", "quantity", qty, "price", price, "pnl", pnl, "time", Instant.now().toString()));
+        } else {
+            throw new TradeXException("Order side must be BUY or SELL", HttpStatus.BAD_REQUEST);
         }
         return ApiResponse.ok("Simulation order filled at bar close", s.toView());
     }

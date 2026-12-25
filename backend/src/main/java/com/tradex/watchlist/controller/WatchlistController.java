@@ -120,9 +120,14 @@ public class WatchlistController {
 
     @DeleteMapping("/{id}/items/{itemId}")
     public ApiResponse<Void> removeItem(@PathVariable UUID id, @PathVariable UUID itemId) {
-        watchlistRepository.findByIdAndUserId(id, SecurityUtils.currentUserId())
+        Watchlist w = watchlistRepository.findByIdAndUserId(id, SecurityUtils.currentUserId())
                 .orElseThrow(() -> new TradeXException("Watchlist not found", HttpStatus.NOT_FOUND));
-        itemRepository.deleteById(itemId);
+        WatchlistItem item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new TradeXException("Watchlist item not found", HttpStatus.NOT_FOUND));
+        if (!item.getWatchlistId().equals(w.getId())) {
+            throw new TradeXException("Watchlist item does not belong to this watchlist", HttpStatus.FORBIDDEN);
+        }
+        itemRepository.delete(item);
         return ApiResponse.ok("Removed from watchlist", null);
     }
 }

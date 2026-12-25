@@ -6,3 +6,8 @@
 - **Concurrency Safety**: `PESSIMISTIC_WRITE` row locks on `trading_accounts` prevent race-condition double spending.
 - **Idempotency**: Optional `idempotencyKey` per user prevents duplicate order fills on network retries.
 - **Paper Only**: There is zero broker SDK or real-money order execution pathway anywhere in the codebase.
+- **Audit Fixes (2026-12-25)**:
+  - Fixed cross-user IDOR on `DELETE /api/v1/watchlists/{id}/items/{itemId}` by verifying `item.watchlistId == watchlist.id`.
+  - Configured explicit JSON `401 Unauthorized` `AuthenticationEntryPoint` for unauthenticated requests.
+  - Clamped ledger pagination `size` to `[1, 200]` to prevent unbounded query exhaustion.
+  - Remaining recommendation: add HTTP rate limiting on `/api/v1/auth/**` and `/api/v1/orders/**`.
