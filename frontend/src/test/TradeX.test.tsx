@@ -11,6 +11,7 @@ import { HeatmapPage } from '../pages/HeatmapPage';
 import { CalendarPage } from '../pages/CalendarPage';
 import { WatchlistsPage } from '../pages/WatchlistsPage';
 import { OrdersPage } from '../pages/OrdersPage';
+import { LearningPage } from '../pages/LearningPage';
 
 function mockFetch(handler: (url: string, init?: RequestInit) => unknown) {
   vi.stubGlobal(
@@ -35,6 +36,7 @@ describe('TradeX Formatting & Freshness Helpers', () => {
     expect(formatPct(-1.25)).toBe('-1.25%');
     expect(freshnessBadgeClass('LIVE')).toContain('emerald');
     expect(freshnessBadgeClass('SIMULATED')).toContain('indigo');
+    expect(freshnessBadgeClass('DAILY_REFERENCE')).toContain('amber');
     expect(freshnessBadgeClass('SIMULATED')).not.toBe(freshnessBadgeClass('LIVE'));
   });
 });
@@ -256,5 +258,26 @@ describe('Advanced Learning Modules', () => {
     await user.type(screen.getByPlaceholderText('New watchlist name...'), 'US Tech');
     await user.click(screen.getByRole('button', { name: /create/i }));
     await waitFor(() => expect(postCalls.some((b) => b.includes('US Tech'))).toBe(true));
+  });
+
+  it('renders formatted Markdown in LearningPage without raw ## markers', async () => {
+    mockFetch(() => [
+      {
+        id: 'm1',
+        title: 'Basics',
+        category: 'FOUNDATIONS',
+        difficulty: 'BEGINNER',
+        durationMin: 10,
+        summary: 'Intro',
+        contentMd: '## Heading Text\n\n**Bold Word**\n\n- Bullet Item',
+      },
+    ]);
+
+    render(<LearningPage />);
+    const heading = await screen.findByRole('heading', { name: 'Heading Text' });
+    expect(heading).toBeInTheDocument();
+    expect(screen.getByText('Bold Word').tagName).toBe('STRONG');
+    expect(screen.getByText('Bullet Item')).toBeInTheDocument();
+    expect(screen.queryByText(/## Heading Text/)).not.toBeInTheDocument();
   });
 });

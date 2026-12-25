@@ -414,4 +414,71 @@ class TradeXBackendIntegrationTest {
         filter.doFilter(blockedReq, blockedRes, new MockFilterChain());
         assertThat(blockedRes.getStatus()).isEqualTo(429);
     }
+
+    @Test
+    void doubleCancelCannotReleaseReservedFundsTwice() {
+        AuthResponse user = authService.register(new RegisterRequest(
+                "dc_" + UUID.randomUUID() + "@tradex.local",
+                "dc_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!", "Double Cancel", new BigDecimal("500000.00")
+        ));
+        UUID userId = user.user().id();
+
+        Order limit = executionEngine.placeOrder(userId, new PlaceOrderRequest(
+                "TCS", "NSE", OrderSide.BUY, OrderType.LIMIT,
+                new BigDecimal("5"), new BigDecimal("1000.00"), null, "DAY", null
+        ));
+        executionEngine.cancelOrder(userId, limit.getId());
+        assertThatThrownBy(() -> executionEngine.cancelOrder(userId, limit.getId()))
+                .isInstanceOf(TradeXException.class);
+
+        var acc = accountService.getAccount(userId);
+        assertThat(acc.reservedBalance()).isEqualByComparingTo("0.0000");
+        assertThat(acc.availableBalance()).isEqualByComparingTo("500000.0000");
+    }
+
+    @Test
+    void portfolioEquityReconcilesAcrossMultipleBuysAndSells() {
+        AuthResponse user = authService.register(new RegisterRequest(
+                "rec_" + UUID.randomUUID() + "@tradex.local",
+                "rec_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!", "Reconcile User", new BigDecimal("5000000.00")
+        ));
+        UUID userId = user.user().id();
+
+        executionEngine.placeOrder(userId, new PlaceOrderRequest(
+                "RELIANCE", "NSE", OrderSide.BUY, OrderType.MARKET,
+                new BigDecimal("10"), null, null, "DAY", null
+        ));
+        executionEngine.placeOrder(userId, new PlaceOrderRequest(
+                "INFY", "NSE", OrderSide.BUY, OrderType.MARKET,
+                new BigDecimal("5"), null, null, "DAY", null
+        ));
+        executionEngine.placeOrder(userId, new PlaceOrderRequest(
+                "TCS", "NSE", OrderSide.BUY, OrderType.LIMIT,
+                new BigDecimal("2"), new BigDecimal("1000.00"), null, "DAY", null
+        ));
+        executionEngine.placeOrder(userId, new PlaceOrderRequest(
+                "RELIANCE", "NSE", OrderSide.SELL, OrderType.MARKET,
+                new BigDecimal("4"), null, null, "DAY", null
+        ));
+
+        var summary = portfolioService.getPortfolioSummary(userId);
+        BigDecimal avail = (BigDecimal) summary.get("availableCash");
+        BigDecimal res = (BigDecimal) summary.get("reservedCash");
+        BigDecimal holdingsVal = (BigDecimal) summary.get("currentHoldingsValueInr");
+        BigDecimal totalEquity = (BigDecimal) summary.get("totalEquityInr");
+
+        assertThat(avail).isGreaterThanOrEqualTo(BigDecimal.ZERO);
+        assertThat(res).isGreaterThan(BigDecimal.ZERO);
+        assertThat(totalEquity).isEqualByComparingTo(avail.add(res).add(holdingsVal));
+
+        var allGroups = ledgerRepository.findAll().stream()
+                .map(e -> e.getEntryGroupId())
+                .distinct()
+                .toList();
+        for (UUID g : allGroups) {
+            assertThat(ledgerService.isGroupBalanced(g)).isTrue();
+        }
+    }
 }

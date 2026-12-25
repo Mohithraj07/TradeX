@@ -69,30 +69,30 @@ export const RegisterPage: React.FC = () => {
 
         <form onSubmit={onSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Full Name</label>
-            <input type="text" required value={fullName} onChange={(e) => setFullName(e.target.value)}
+            <label htmlFor="reg-fullname" className="block text-xs text-slate-400 mb-1">Full Name</label>
+            <input id="reg-fullname" name="fullName" type="text" autoComplete="name" required value={fullName} onChange={(e) => setFullName(e.target.value)}
               className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Username</label>
-              <input type="text" required minLength={3} value={username} onChange={(e) => setUsername(e.target.value)}
+              <label htmlFor="reg-username" className="block text-xs text-slate-400 mb-1">Username</label>
+              <input id="reg-username" name="username" type="text" autoComplete="username" required minLength={3} value={username} onChange={(e) => setUsername(e.target.value)}
                 className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Starting Capital (INR)</label>
-              <input type="number" min={10000} step={10000} value={initialCapital} onChange={(e) => setInitialCapital(e.target.value)}
+              <label htmlFor="reg-capital" className="block text-xs text-slate-400 mb-1">Starting Capital (INR)</label>
+              <input id="reg-capital" name="initialCapital" type="number" min={10000} step={10000} value={initialCapital} onChange={(e) => setInitialCapital(e.target.value)}
                 className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-slate-100 tabular-nums focus:outline-none focus:border-emerald-500" />
             </div>
           </div>
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Email</label>
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
+            <label htmlFor="reg-email" className="block text-xs text-slate-400 mb-1">Email</label>
+            <input id="reg-email" name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
           </div>
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Password (min 8 chars)</label>
-            <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)}
+            <label htmlFor="reg-password" className="block text-xs text-slate-400 mb-1">Password (min 8 chars)</label>
+            <input id="reg-password" name="password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
           </div>
           <button type="submit" disabled={loading}

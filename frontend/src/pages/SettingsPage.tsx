@@ -34,12 +34,12 @@ export const SettingsPage: React.FC = () => {
       <form onSubmit={handleReset} className="rounded-lg border border-slate-800 bg-slate-900/50 p-4 space-y-3">
         <h2 className="text-sm font-semibold text-slate-100">Reset Paper Account Capital</h2>
         <div>
-          <label className="block text-xs text-slate-400 mb-1">New Initial Capital (INR)</label>
-          <input type="number" min="10000" step="10000" value={newCapital} onChange={(e) => setNewCapital(e.target.value)}
+          <label htmlFor="reset-capital" className="block text-xs text-slate-400 mb-1">New Initial Capital (INR)</label>
+          <input id="reset-capital" name="newCapital" type="number" min="10000" step="10000" value={newCapital} onChange={(e) => setNewCapital(e.target.value)}
             className="w-full rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs tabular-nums" />
         </div>
-        <label className="flex items-center gap-2 text-xs text-slate-300">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+        <label htmlFor="reset-confirm" className="flex items-center gap-2 text-xs text-slate-300">
+          <input id="reset-confirm" name="confirmed" type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
           I explicitly confirm resetting my virtual paper trading balance.
         </label>
         <button type="submit" className="px-4 py-2 rounded bg-amber-500 text-slate-950 font-semibold text-xs">

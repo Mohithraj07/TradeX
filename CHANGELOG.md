@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6 — 2026-12-25 (Final Deep Audit & Hardening)
+- **Market Data**: Reclassified Frankfurter/ECB FX rates from `LIVE` → `DAILY_REFERENCE`; added safe live-price baseline anchoring for Coinbase crypto quotes to eliminate fake % changes against static seed prices.
+- **UX & Accessibility**: Replaced raw Markdown `<pre>` in `LearningPage` with a safe, zero-dependency React Markdown renderer; added `crypto.randomUUID()` `idempotencyKey` on order submits; added `id`/`name`/`htmlFor`/`autoComplete` across `RegisterPage`, `TradingTerminalPage`, `RiskCalculatorPage`, and `SettingsPage`.
+- **Verification**: Backend **`15/15 PASS`** (added `doubleCancelCannotReleaseReservedFundsTwice` and `portfolioEquityReconcilesAcrossMultipleBuysAndSells`), Frontend **`10/10 PASS`** (added `DAILY_REFERENCE` & Markdown tests), Vite build `PASS`, SQL ledger reconciliation **`0` unbalanced groups**, DB persistence across container restart verified, real Chrome post-rebuild regression **`PASS`**. Created `artifacts/final/TRADEX_FINAL_DEEP_AUDIT_REPORT.md`.
+
 ## 1.0.5 — 2026-12-25 (Real Chrome Browser Acceptance & P0 PostgreSQL Fix)
 - **P0 Fix**: Fixed HTTP `500` on `GET /api/v1/instruments` in PostgreSQL (`ERROR: function upper(bytea) does not exist`) by replacing untyped nullable JPQL `UPPER(:param)` with null-safe Java filtering in `InstrumentController`.
 - **FX Live Refresh**: Added `@PostConstruct` + `@Scheduled` to `CurrencyConversionService.refreshUsdInrFromFrankfurter()` (verified live `USD/INR: 92.89` from `FRANKFURTER_ECB`).

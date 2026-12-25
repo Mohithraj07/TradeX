@@ -233,7 +233,15 @@ public class MarketDataEngineService {
         for (Instrument c : cryptos) {
             coinbaseProvider.fetchLatestPrice(c.getSymbol(), c.getCurrency()).ifPresent(livePrice -> {
                 quoteRepository.findByInstrumentId(c.getId()).ifPresent(q -> {
-                    applyQuotePrice(q, livePrice.setScale(6, RoundingMode.HALF_UP), "LIVE", coinbaseProvider.getProviderName());
+                    BigDecimal scaledLive = livePrice.setScale(6, RoundingMode.HALF_UP);
+                    // Never compute percentage change against an arbitrary static seed price
+                    if (!coinbaseProvider.getProviderName().equals(q.getSource())) {
+                        q.setPreviousClose(scaledLive);
+                        q.setDayOpen(scaledLive);
+                        q.setDayHigh(scaledLive);
+                        q.setDayLow(scaledLive);
+                    }
+                    applyQuotePrice(q, scaledLive, "LIVE", coinbaseProvider.getProviderName());
                     quoteRepository.save(q);
                     try {
                         messagingTemplate.convertAndSend("/topic/market/quotes", List.of(q));

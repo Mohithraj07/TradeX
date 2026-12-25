@@ -11,6 +11,67 @@ interface LearningModule {
   contentMd: string;
 }
 
+/**
+ * Safe, zero-dependency Markdown renderer (no dangerouslySetInnerHTML).
+ * Supports headings (##, ###), bullet/numbered lists, blockquotes, inline bold and code.
+ */
+function renderInline(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={idx} className="font-semibold text-slate-100">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return <code key={idx} className="px-1 py-0.5 rounded bg-slate-800 text-emerald-300 text-[11px] font-mono">{part.slice(1, -1)}</code>;
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function renderMarkdown(md: string): React.ReactNode {
+  const normalized = md.replace(/\\n/g, '\n');
+  const lines = normalized.split('\n');
+  const blocks: React.ReactNode[] = [];
+  let listItems: React.ReactNode[] = [];
+
+  const flushList = (key: string) => {
+    if (listItems.length > 0) {
+      blocks.push(<ul key={key} className="list-disc list-inside space-y-1 text-slate-300 pl-1">{listItems}</ul>);
+      listItems = [];
+    }
+  };
+
+  lines.forEach((rawLine, i) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(`ul-${i}`);
+      return;
+    }
+    if (line.startsWith('### ')) {
+      flushList(`ul-${i}`);
+      blocks.push(<h3 key={i} className="text-sm font-semibold text-emerald-300 pt-2">{renderInline(line.slice(4))}</h3>);
+    } else if (line.startsWith('## ')) {
+      flushList(`ul-${i}`);
+      blocks.push(<h2 key={i} className="text-base font-bold text-slate-100 pt-1">{renderInline(line.slice(3))}</h2>);
+    } else if (line.startsWith('> ')) {
+      flushList(`ul-${i}`);
+      blocks.push(
+        <blockquote key={i} className="border-l-2 border-amber-400/70 bg-amber-500/10 px-3 py-2 rounded-r text-amber-200/90">
+          {renderInline(line.slice(2))}
+        </blockquote>
+      );
+    } else if (line.startsWith('- ') || /^\d+\.\s/.test(line)) {
+      const content = line.startsWith('- ') ? line.slice(2) : line.replace(/^\d+\.\s/, '');
+      listItems.push(<li key={i}>{renderInline(content)}</li>);
+    } else {
+      flushList(`ul-${i}`);
+      blocks.push(<p key={i} className="text-slate-300 leading-relaxed">{renderInline(line)}</p>);
+    }
+  });
+  flushList('ul-end');
+  return <div className="space-y-2.5 text-xs">{blocks}</div>;
+}
+
 export const LearningPage: React.FC = () => {
   const [modules, setModules] = useState<LearningModule[]>([]);
   const [selected, setSelected] = useState<LearningModule | null>(null);
@@ -43,7 +104,10 @@ export const LearningPage: React.FC = () => {
             <button key={m.id} onClick={() => setSelected(m)}
               className={`w-full text-left rounded-lg border p-3 transition-colors ${selected?.id === m.id ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-slate-800 bg-slate-900/50 hover:bg-slate-800/50'}`}>
               <div className="text-[10px] text-emerald-400">{m.category} • {m.difficulty} • {m.durationMin}m</div>
-              <div className="text-xs font-semibold text-slate-100 mt-0.5">{m.title}</div>
+              <div className="text-xs font-semibold text-slate-100 mt-0.5 flex items-center justify-between gap-2">
+                <span>{m.title}</span>
+                {completedIds[m.id] && <span className="text-[10px] text-emerald-400">✓</span>}
+              </div>
             </button>
           ))}
         </div>
@@ -60,9 +124,9 @@ export const LearningPage: React.FC = () => {
                   {completedIds[selected.id] ? 'Completed ✓' : 'Mark Complete'}
                 </button>
               </div>
-              <pre className="whitespace-pre-wrap font-sans text-xs text-slate-300 leading-relaxed border-t border-slate-800 pt-3">
-                {selected.contentMd}
-              </pre>
+              <div className="border-t border-slate-800 pt-3">
+                {renderMarkdown(selected.contentMd)}
+              </div>
             </div>
           ) : (
             <p className="text-xs text-slate-500">Select a module to start learning.</p>

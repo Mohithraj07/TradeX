@@ -83,6 +83,9 @@ export const TradingTerminalPage: React.FC = () => {
     setSubmitting(true);
     setOrderMsg(null);
     try {
+      const idempotencyKey = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `tx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const res = await apiRequest<OrderRecord>('/orders', {
         method: 'POST',
         body: JSON.stringify({
@@ -94,6 +97,7 @@ export const TradingTerminalPage: React.FC = () => {
           limitPrice: orderType === 'LIMIT' || orderType === 'STOP_LIMIT' ? Number(limitPrice) : null,
           triggerPrice: orderType === 'STOP_LOSS' || orderType === 'STOP_LIMIT' ? Number(triggerPrice) : null,
           validity: 'DAY',
+          idempotencyKey,
         }),
       });
       setOrderMsg({ type: 'ok', text: `${res.orderNumber}: ${res.status} (${res.side} ${res.quantity} ${res.symbol})` });
@@ -229,8 +233,8 @@ export const TradingTerminalPage: React.FC = () => {
 
           <form onSubmit={handleOrder} className="space-y-3 flex-1">
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Order Type</label>
-              <select value={orderType} onChange={(e) => setOrderType(e.target.value as never)}
+              <label htmlFor="order-type" className="block text-[11px] text-slate-400 mb-1">Order Type</label>
+              <select id="order-type" name="orderType" value={orderType} onChange={(e) => setOrderType(e.target.value as never)}
                 className="w-full rounded bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs text-slate-100">
                 <option value="MARKET">MARKET (Bid/Ask + Slippage)</option>
                 <option value="LIMIT">LIMIT</option>
@@ -239,21 +243,21 @@ export const TradingTerminalPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Quantity</label>
-              <input type="number" step="any" min="0.0001" required value={qty} onChange={(e) => setQty(e.target.value)}
+              <label htmlFor="order-qty" className="block text-[11px] text-slate-400 mb-1">Quantity</label>
+              <input id="order-qty" name="quantity" type="number" step="any" min="0.0001" required value={qty} onChange={(e) => setQty(e.target.value)}
                 className="w-full rounded bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs tabular-nums text-slate-100" />
             </div>
             {(orderType === 'LIMIT' || orderType === 'STOP_LIMIT') && (
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">Limit Price ({selected?.currency})</label>
-                <input type="number" step="any" required value={limitPrice} onChange={(e) => setLimitPrice(e.target.value)}
+                <label htmlFor="order-limit-price" className="block text-[11px] text-slate-400 mb-1">Limit Price ({selected?.currency})</label>
+                <input id="order-limit-price" name="limitPrice" type="number" step="any" required value={limitPrice} onChange={(e) => setLimitPrice(e.target.value)}
                   className="w-full rounded bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs tabular-nums text-slate-100" />
               </div>
             )}
             {(orderType === 'STOP_LOSS' || orderType === 'STOP_LIMIT') && (
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">Trigger Price ({selected?.currency})</label>
-                <input type="number" step="any" required value={triggerPrice} onChange={(e) => setTriggerPrice(e.target.value)}
+                <label htmlFor="order-trigger-price" className="block text-[11px] text-slate-400 mb-1">Trigger Price ({selected?.currency})</label>
+                <input id="order-trigger-price" name="triggerPrice" type="number" step="any" required value={triggerPrice} onChange={(e) => setTriggerPrice(e.target.value)}
                   className="w-full rounded bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs tabular-nums text-slate-100" />
               </div>
             )}

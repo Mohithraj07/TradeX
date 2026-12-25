@@ -29,6 +29,7 @@ export function freshnessBadgeClass(freshness: string | undefined): string {
     case 'LIVE':
       return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
     case 'DELAYED':
+    case 'DAILY_REFERENCE':
       return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
     case 'HISTORICAL':
     case 'HISTORICAL_REPLAY':

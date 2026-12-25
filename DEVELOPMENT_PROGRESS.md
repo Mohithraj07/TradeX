@@ -36,7 +36,8 @@
 - Live PostgreSQL-backed API, ledger & multi-user isolation suite: **22/22 PASS** (including live Coinbase `BTC` quote and `SIMULATED` equity verification).
 - Chrome real-browser acceptance: **PASS** — P0 `GET /api/v1/instruments` PostgreSQL `bytea` 500 error caught, fixed, rebuilt, and retested. Full `MARKET BUY` → `MARKET SELL` → `LIMIT BUY` → `CANCEL`, Holdings P&L, Dashboard Gainers/Losers, Markets, Watchlists, Heatmap, Risk Calculator, Replay Simulator, and mobile drawer verified with **0 console errors / 0 HTTP 4xx/5xx across 44 requests**.
 - Live FX refresh verified: `USD/INR = 92.89` (`FRANKFURTER_ECB`, `LIVE`).
-- Reports: [TRADEX_AUDIT_REPORT.md](artifacts/final/TRADEX_AUDIT_REPORT.md), [TRADEX_ACCEPTANCE_REPORT.md](artifacts/final/TRADEX_ACCEPTANCE_REPORT.md), and [TRADEX_BROWSER_ACCEPTANCE_REPORT.md](artifacts/final/TRADEX_BROWSER_ACCEPTANCE_REPORT.md).
+- **Final Deep Audit (v1.0.6)**: Backend **`15/15 PASS`**, Frontend **`10/10 PASS`**, Vite build **`PASS`**, SQL ledger reconciliation **`0` unbalanced groups** across 32 entries, `USD/INR` classified **`DAILY_REFERENCE`**, crypto baseline safely anchored, Learning Centre Markdown formatted cleanly, DB persistence across container rebuild verified (`4 users`, `6 orders`, `2 holdings`, `32 ledger_entries`, `2 sim_sessions`), SafeRoute untouched.
+- Reports: [TRADEX_AUDIT_REPORT.md](artifacts/final/TRADEX_AUDIT_REPORT.md), [TRADEX_ACCEPTANCE_REPORT.md](artifacts/final/TRADEX_ACCEPTANCE_REPORT.md), [TRADEX_BROWSER_ACCEPTANCE_REPORT.md](artifacts/final/TRADEX_BROWSER_ACCEPTANCE_REPORT.md), and [TRADEX_FINAL_DEEP_AUDIT_REPORT.md](artifacts/final/TRADEX_FINAL_DEEP_AUDIT_REPORT.md).
 
 ## Known Limitations (Free-Only Constraints)
 

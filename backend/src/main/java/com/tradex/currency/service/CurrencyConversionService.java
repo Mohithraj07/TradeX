@@ -65,9 +65,9 @@ public class CurrencyConversionService {
                 Object inrObj = rates.get("INR");
                 if (inrObj != null) {
                     BigDecimal rate = new BigDecimal(inrObj.toString()).setScale(8, RoundingMode.HALF_UP);
-                    upsertRate("USD", "INR", rate, "FRANKFURTER_ECB", "LIVE");
+                    upsertRate("USD", "INR", rate, "FRANKFURTER_ECB", "DAILY_REFERENCE");
                     BigDecimal inv = BigDecimal.ONE.divide(rate, 8, RoundingMode.HALF_UP);
-                    upsertRate("INR", "USD", inv, "FRANKFURTER_ECB", "LIVE");
+                    upsertRate("INR", "USD", inv, "FRANKFURTER_ECB", "DAILY_REFERENCE");
                 }
             }
         } catch (Exception ignored) {

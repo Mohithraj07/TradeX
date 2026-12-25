@@ -52,15 +52,15 @@ export const RiskCalculatorPage: React.FC = () => {
             ['riskPercent', 'Risk % per Trade'],
           ] as const).map(([key, label]) => (
             <div key={key}>
-              <label className="block text-xs text-slate-400 mb-1">{label}</label>
-              <input type="number" step="any" value={form[key]}
+              <label htmlFor={`risk-${key}`} className="block text-xs text-slate-400 mb-1">{label}</label>
+              <input id={`risk-${key}`} name={key} type="number" step="any" value={form[key]}
                 onChange={(e) => setForm({ ...form, [key]: e.target.value })}
                 className="w-full rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs tabular-nums" />
             </div>
           ))}
           <div>
-            <label className="block text-xs text-slate-400 mb-1">Exchange</label>
-            <select value={form.exchangeCode} onChange={(e) => setForm({ ...form, exchangeCode: e.target.value })}
+            <label htmlFor="risk-exchange" className="block text-xs text-slate-400 mb-1">Exchange</label>
+            <select id="risk-exchange" name="exchangeCode" value={form.exchangeCode} onChange={(e) => setForm({ ...form, exchangeCode: e.target.value })}
               className="w-full rounded bg-slate-950 border border-slate-700 px-3 py-2 text-xs">
               <option value="NSE">NSE</option>
               <option value="BSE">BSE</option>
