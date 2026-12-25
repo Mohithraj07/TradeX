@@ -7,11 +7,14 @@ import { formatINR, formatPct, formatPrice, freshnessBadgeClass } from '../utils
 
 export const DashboardPage: React.FC = () => {
   const [summary, setSummary] = useState<PortfolioSummary | null>(null);
+  const [summaryError, setSummaryError] = useState<string>('');
   const [instruments, setInstruments] = useState<InstrumentView[]>([]);
   const [marketStatus, setMarketStatus] = useState<Record<string, { status: string; localTime: string; timezone: string }>>({});
 
   useEffect(() => {
-    apiRequest<PortfolioSummary>('/portfolio').then(setSummary).catch(() => {});
+    apiRequest<PortfolioSummary>('/portfolio')
+      .then((data) => { setSummary(data); setSummaryError(''); })
+      .catch((err) => { setSummary(null); setSummaryError(err instanceof Error ? err.message : 'Unable to load account'); });
     apiRequest<InstrumentView[]>('/instruments').then(setInstruments).catch(() => {});
     apiRequest<Record<string, { status: string; localTime: string; timezone: string }>>('/markets/status')
       .then(setMarketStatus)
@@ -36,31 +39,36 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* KPI Cards */}
+      {summaryError && (
+        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+          {summaryError}
+        </div>
+      )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
           <div className="text-xs text-slate-400 flex items-center justify-between">Total Portfolio Equity <Wallet className="w-4 h-4 text-emerald-400" /></div>
-          <div className="text-xl font-bold tabular-nums mt-1.5 text-slate-100">{formatINR(summary?.totalEquityInr)}</div>
-          <div className={`text-[11px] mt-1 tabular-nums ${pnlPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
-            {formatPct(summary?.overallReturnPct)} overall return
+          <div className="text-xl font-bold tabular-nums mt-1.5 text-slate-100">{summary ? formatINR(summary.totalEquityInr) : '—'}</div>
+          <div className={`text-[11px] mt-1 tabular-nums ${summary ? (pnlPositive ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500'}`}>
+            {summary ? `${formatPct(summary.overallReturnPct)} overall return` : 'Unavailable'}
           </div>
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
           <div className="text-xs text-slate-400">Available Cash</div>
-          <div className="text-xl font-bold tabular-nums mt-1.5 text-slate-100">{formatINR(summary?.availableCash)}</div>
-          <div className="text-[11px] mt-1 text-slate-500 tabular-nums">Reserved: {formatINR(summary?.reservedCash)}</div>
+          <div className="text-xl font-bold tabular-nums mt-1.5 text-slate-100">{summary ? formatINR(summary.availableCash) : '—'}</div>
+          <div className="text-[11px] mt-1 text-slate-500 tabular-nums">Reserved: {summary ? formatINR(summary.reservedCash) : '—'}</div>
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
           <div className="text-xs text-slate-400">Invested Value (INR Eq.)</div>
-          <div className="text-xl font-bold tabular-nums mt-1.5 text-slate-100">{formatINR(summary?.investedValueInr)}</div>
-          <div className="text-[11px] mt-1 text-slate-500">{summary?.holdingsCount ?? 0} active holdings</div>
+          <div className="text-xl font-bold tabular-nums mt-1.5 text-slate-100">{summary ? formatINR(summary.investedValueInr) : '—'}</div>
+          <div className="text-[11px] mt-1 text-slate-500">{summary ? `${summary.holdingsCount} active holdings` : '—'}</div>
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
           <div className="text-xs text-slate-400 flex items-center justify-between">Total P&amp;L <Activity className="w-4 h-4 text-sky-400" /></div>
-          <div className={`text-xl font-bold tabular-nums mt-1.5 ${pnlPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
-            {formatINR(summary?.totalPnlInr)}
+          <div className={`text-xl font-bold tabular-nums mt-1.5 ${summary ? (pnlPositive ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-100'}`}>
+            {summary ? formatINR(summary.totalPnlInr) : '—'}
           </div>
           <div className="text-[11px] mt-1 text-slate-500 tabular-nums">
-            Realized: {formatINR(summary?.realizedPnlInr)}
+            Realized: {summary ? formatINR(summary.realizedPnlInr) : '—'}
           </div>
         </div>
       </div>

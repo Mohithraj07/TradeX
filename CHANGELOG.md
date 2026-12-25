@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.7 — 2026-12-25 (Final Closure & Session Reliability)
+- **Session Reliability**: Added single-flight automatic JWT refresh (`inFlightRefresh`) in `frontend/src/services/api.ts` with one-time request retry and safe logout/redirect to `/login` on refresh failure (no infinite loops, no refresh-rotation races).
+- **Dashboard Honesty**: Replaced fabricated `₹0.00` fallback balances on API failure with `—` / `Unavailable` and an explicit error banner.
+- **Accessibility**: Added `label`, `id="terminal-symbol-search"`, `name="symbolSearch"`, `type="search"`, and `autoComplete="off"` to Trading Terminal search input (verified **0 console messages / 0 warnings** in Chrome).
+- **Verification**: Backend **`15/15 PASS`**, Frontend **`14/14 PASS`**, Vite build **`PASS`**, Chrome Dashboard & Trading Terminal **`PASS`**. Created `artifacts/final/TRADEX_FINAL_CLOSURE_REPORT.md`.
+
 ## 1.0.6 — 2026-12-25 (Final Deep Audit & Hardening)
 - **Market Data**: Reclassified Frankfurter/ECB FX rates from `LIVE` → `DAILY_REFERENCE`; added safe live-price baseline anchoring for Coinbase crypto quotes to eliminate fake % changes against static seed prices.
 - **UX & Accessibility**: Replaced raw Markdown `<pre>` in `LearningPage` with a safe, zero-dependency React Markdown renderer; added `crypto.randomUUID()` `idempotencyKey` on order submits; added `id`/`name`/`htmlFor`/`autoComplete` across `RegisterPage`, `TradingTerminalPage`, `RiskCalculatorPage`, and `SettingsPage`.

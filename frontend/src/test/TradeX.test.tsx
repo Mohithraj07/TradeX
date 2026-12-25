@@ -12,6 +12,10 @@ import { CalendarPage } from '../pages/CalendarPage';
 import { WatchlistsPage } from '../pages/WatchlistsPage';
 import { OrdersPage } from '../pages/OrdersPage';
 import { LearningPage } from '../pages/LearningPage';
+import { DashboardPage } from '../pages/DashboardPage';
+import { TradingTerminalPage } from '../pages/TradingTerminalPage';
+import { apiRequest } from '../services/api';
+import { useAuthStore } from '../store/useAuthStore';
 
 function mockFetch(handler: (url: string, init?: RequestInit) => unknown) {
   vi.stubGlobal(
@@ -279,5 +283,120 @@ describe('Advanced Learning Modules', () => {
     expect(screen.getByText('Bold Word').tagName).toBe('STRONG');
     expect(screen.getByText('Bullet Item')).toBeInTheDocument();
     expect(screen.queryByText(/## Heading Text/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Session Expiration & Single-Flight Refresh', () => {
+  it('refreshes expired token once for concurrent 401 requests and retries original calls', async () => {
+    useAuthStore.getState().setAuth('old-access', 'old-refresh', {
+      id: 'u1', email: 'a@b.com', username: 'alice', fullName: 'Alice', role: 'USER',
+    });
+    let refreshCount = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const auth = (init?.headers as Record<string, string> | undefined)?.['Authorization'];
+        if (url.endsWith('/auth/refresh')) {
+          refreshCount += 1;
+          await new Promise((r) => setTimeout(r, 20));
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              message: 'OK',
+              data: {
+                accessToken: 'new-access',
+                refreshToken: 'new-refresh',
+                user: { id: 'u1', email: 'a@b.com', username: 'alice', fullName: 'Alice', role: 'USER' },
+              },
+            }),
+          } as Response;
+        }
+        if (auth === 'Bearer old-access') {
+          return { ok: false, status: 401, json: async () => ({ success: false, message: 'Expired' }) } as Response;
+        }
+        return { ok: true, status: 200, json: async () => ({ success: true, message: 'OK', data: { ok: url } }) } as Response;
+      })
+    );
+
+    const [r1, r2] = await Promise.all([
+      apiRequest<{ ok: string }>('/portfolio'),
+      apiRequest<{ ok: string }>('/orders'),
+    ]);
+    expect(refreshCount).toBe(1);
+    expect(r1.ok).toContain('/portfolio');
+    expect(r2.ok).toContain('/orders');
+    expect(localStorage.getItem('tradex_access_token')).toBe('new-access');
+    expect(localStorage.getItem('tradex_refresh_token')).toBe('new-refresh');
+  });
+
+  it('clears auth state without infinite loop when refresh token is expired', async () => {
+    useAuthStore.getState().setAuth('old-access', 'expired-refresh', {
+      id: 'u1', email: 'a@b.com', username: 'alice', fullName: 'Alice', role: 'USER',
+    });
+    let calls = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        calls += 1;
+        const url = String(input);
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ success: false, message: url.includes('refresh') ? 'Refresh expired' : 'Expired' }),
+        } as Response;
+      })
+    );
+
+    await expect(apiRequest('/portfolio')).rejects.toThrow(/Session expired/i);
+    expect(calls).toBe(2); // 1 original + 1 refresh attempt (no loop)
+    expect(useAuthStore.getState().token).toBeNull();
+    expect(localStorage.getItem('tradex_access_token')).toBeNull();
+  });
+
+  it('never displays fabricated ₹0.00 balance on Dashboard when account load fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({ success: false, message: 'Service unavailable' }),
+      }))
+    );
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Service unavailable')).toBeInTheDocument();
+    expect(screen.queryByText(/₹0\.00/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Trading Terminal Search Accessibility', () => {
+  it('exposes accessible label, id, name, and autocomplete on symbol search input', async () => {
+    mockFetch((url) => {
+      if (url.includes('/market/candles')) return { symbol: 'RELIANCE', exchangeCode: 'NSE', source: 'SIMULATED', candles: [] };
+      if (url.endsWith('/portfolio')) return { accountNumber: 'TX-1', accountType: 'PAPER', baseCurrency: 'INR', initialCapital: 5000000, availableCash: 5000000, reservedCash: 0, investedValueInr: 0, currentHoldingsValueInr: 0, totalEquityInr: 5000000, realizedPnlInr: 0, unrealizedPnlInr: 0, totalPnlInr: 0, overallReturnPct: 0, holdingsCount: 0 };
+      return [];
+    });
+
+    render(
+      <MemoryRouter>
+        <TradingTerminalPage />
+      </MemoryRouter>
+    );
+
+    const searchInput = await screen.findByLabelText('Search instrument symbol');
+    expect(searchInput).toHaveAttribute('id', 'terminal-symbol-search');
+    expect(searchInput).toHaveAttribute('name', 'symbolSearch');
+    expect(searchInput).toHaveAttribute('type', 'search');
+    expect(searchInput).toHaveAttribute('autocomplete', 'off');
   });
 });

@@ -123,8 +123,13 @@ export const TradingTerminalPage: React.FC = () => {
         <div className="xl:col-span-3 rounded-lg border border-slate-800 bg-slate-900/50 flex flex-col max-h-[540px]">
           <div className="p-2.5 border-b border-slate-800 space-y-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" />
+              <label htmlFor="terminal-symbol-search" className="sr-only">Search instrument symbol</label>
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" aria-hidden="true" />
               <input
+                id="terminal-symbol-search"
+                name="symbolSearch"
+                type="search"
+                autoComplete="off"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search symbol..."
