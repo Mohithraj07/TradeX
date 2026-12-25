@@ -36,3 +36,7 @@ redis-data/
 tests/results/
 playwright-report/
 test-results/
+
+# Database binary backups (NEVER commit real application data)
+*.dump
+artifacts/final/release/backups/
