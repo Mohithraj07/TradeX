@@ -23,6 +23,10 @@ import com.tradex.backtesting.entity.SimulationSession;
 import com.tradex.backtesting.repository.SimulationOrderRepository;
 import com.tradex.backtesting.repository.SimulationSessionRepository;
 import com.tradex.config.RateLimitFilter;
+import com.tradex.profile.repository.FinancialProfileRepository;
+import com.tradex.profile.repository.LearningPreferencesRepository;
+import com.tradex.profile.repository.OnboardingStatusRepository;
+import com.tradex.profile.repository.TradingProfileRepository;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -61,6 +65,10 @@ class TradeXBackendIntegrationTest {
     @Autowired private InstrumentRepository instrumentRepository;
     @Autowired private SimulationSessionRepository simulationSessionRepository;
     @Autowired private SimulationOrderRepository simulationOrderRepository;
+    @Autowired private TradingProfileRepository tradingProfileRepository;
+    @Autowired private FinancialProfileRepository financialProfileRepository;
+    @Autowired private LearningPreferencesRepository learningPreferencesRepository;
+    @Autowired private OnboardingStatusRepository onboardingStatusRepository;
     @Autowired private MarketDataEngineService marketDataEngine;
 
     @BeforeEach
@@ -480,5 +488,53 @@ class TradeXBackendIntegrationTest {
         for (UUID g : allGroups) {
             assertThat(ledgerService.isGroupBalanced(g)).isTrue();
         }
+    }
+
+    @Test
+    void fullSixStepRegistrationPersistsProfilesAndSingleOpeningLedgerEntry() {
+        String email = "onb_" + UUID.randomUUID() + "@tradex.local";
+        AuthResponse res = authService.register(new RegisterRequest(
+                email, "onb_" + UUID.randomUUID().toString().substring(0, 6), "SecurePass123!",
+                "Onboarding Tester", new BigDecimal("1000000.00"),
+                "+91 9876543210", "IN", "Karnataka", "en", null,
+                "INTERMEDIATE", "ONE_TO_THREE_Y", "NSE,NASDAQ", "SWING", "Learn trading",
+                "NSE", "NIFTY50", "LIMIT",
+                false, "50K_100K", "10K_25K", "BEGINNER", "MODERATE", "LONG_TERM",
+                "Interactive charts", "Risk management",
+                true, true, true
+        ));
+        UUID uid = res.user().id();
+        assertThat(accountService.getAccount(uid).initialCapital()).isEqualByComparingTo("1000000.0000");
+        assertThat(tradingProfileRepository.findByUserId(uid)).isPresent();
+        assertThat(financialProfileRepository.findByUserId(uid)).isPresent();
+        assertThat(learningPreferencesRepository.findByUserId(uid)).isPresent();
+        var os = onboardingStatusRepository.findByUserId(uid).orElseThrow();
+        assertThat(os.isCompleted()).isTrue();
+        assertThat(os.isFinancialProfileSkipped()).isFalse();
+
+        // Exactly one INITIAL_DEPOSIT double-entry group (2 rows: DEBIT + CREDIT)
+        var deposits = ledgerRepository.findAll().stream()
+                .filter(e -> e.getUserId().equals(uid) && "INITIAL_DEPOSIT".equals(e.getReferenceType()))
+                .toList();
+        assertThat(deposits).hasSize(2);
+    }
+
+    @Test
+    void skippingFinancialProfileCreatesNoFinancialRowAndAllowsDeletion() {
+        AuthResponse skipped = authService.register(new RegisterRequest(
+                "skip_" + UUID.randomUUID() + "@tradex.local",
+                "skip_" + UUID.randomUUID().toString().substring(0, 6),
+                "SecurePass123!", "Skip User", new BigDecimal("500000.00"),
+                null, "IN", null, "en", null,
+                "BEGINNER", "NEVER", "NSE", "LONG_TERM", "Learn investing",
+                "NSE", "NIFTY50", "LIMIT",
+                true, null, null, null, null, null,
+                "Written lessons", "Stock market fundamentals",
+                true, true, true
+        ));
+        UUID uid = skipped.user().id();
+        assertThat(financialProfileRepository.findByUserId(uid)).isEmpty();
+        assertThat(onboardingStatusRepository.findByUserId(uid).orElseThrow().isFinancialProfileSkipped()).isTrue();
+        assertThat(accountService.getAccount(uid).availableBalance()).isEqualByComparingTo("500000.0000");
     }
 }

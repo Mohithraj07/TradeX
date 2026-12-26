@@ -32,6 +32,15 @@ public class UserProfile {
     @Column(columnDefinition = "TEXT")
     private String bio;
 
+    @Column(name = "state_region", length = 100)
+    private String stateRegion;
+
+    @Column(name = "preferred_language", length = 32)
+    private String preferredLanguage = "en";
+
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -58,6 +67,12 @@ public class UserProfile {
     public void setExperienceLevel(String experienceLevel) { this.experienceLevel = experienceLevel; }
     public String getBio() { return bio; }
     public void setBio(String bio) { this.bio = bio; }
+    public String getStateRegion() { return stateRegion; }
+    public void setStateRegion(String stateRegion) { this.stateRegion = stateRegion; }
+    public String getPreferredLanguage() { return preferredLanguage; }
+    public void setPreferredLanguage(String preferredLanguage) { this.preferredLanguage = preferredLanguage; }
+    public String getAvatarUrl() { return avatarUrl; }
+    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 }

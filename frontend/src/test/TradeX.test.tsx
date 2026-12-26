@@ -14,6 +14,7 @@ import { OrdersPage } from '../pages/OrdersPage';
 import { LearningPage } from '../pages/LearningPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { TradingTerminalPage } from '../pages/TradingTerminalPage';
+import { RegisterPage } from '../pages/RegisterPage';
 import { apiRequest } from '../services/api';
 import { useAuthStore } from '../store/useAuthStore';
 
@@ -466,5 +467,78 @@ describe('QA Defect Closure Regression Tests (DEF-001 to DEF-004)', () => {
       </MemoryRouter>
     );
     expect(await screen.findByRole('button', { name: 'Delete watchlist QA Bluechips' })).toBeInTheDocument();
+  });
+});
+
+describe('v1.1.0 Guided 6-Step Onboarding & Redesigned Login', () => {
+  it('toggles password visibility and forgot-password panel on LoginPage', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>
+    );
+    const pwInput = screen.getByLabelText('Password');
+    expect(pwInput).toHaveAttribute('type', 'password');
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(pwInput).toHaveAttribute('type', 'text');
+    await user.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    expect(screen.getByText(/zero-cost mode/i)).toBeInTheDocument();
+  });
+
+  it('navigates all 6 onboarding steps, skips financial profile, and selects capital preset', async () => {
+    const user = userEvent.setup();
+    let sentBody = '';
+    mockFetch((url, init) => {
+      if (url.endsWith('/auth/register')) {
+        sentBody = String(init?.body || '');
+        return {
+          accessToken: 'acc', refreshToken: 'ref',
+          user: { id: 'u1', email: 'new@tradex.local', username: 'newtrader', fullName: 'New Trader', role: 'USER' },
+        };
+      }
+      return {};
+    });
+
+    render(
+      <MemoryRouter>
+        <RegisterPage />
+      </MemoryRouter>
+    );
+
+    // Step 1
+    await user.type(screen.getByLabelText(/Full Name/i), 'New Trader');
+    await user.type(screen.getByLabelText(/Username/i), 'newtrader');
+    await user.type(screen.getByLabelText(/Email Address/i), 'new@tradex.local');
+    await user.click(screen.getByRole('button', { name: /Next/i }));
+
+    // Step 2
+    expect(await screen.findByText(/2\. Trading Experience/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Next/i }));
+
+    // Step 3 — Skip optional financial profile
+    expect(await screen.findByText(/3\. Optional Financial Profile/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Skip This Step/i }));
+
+    // Step 4 — Select ₹10,00,000 preset
+    expect(await screen.findByText(/4\. Virtual Trading Account/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /10,00,000/ }));
+    await user.click(screen.getByRole('button', { name: /Next/i }));
+
+    // Step 5 — Learning preferences
+    expect(await screen.findByText(/5\. Learning Preferences/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Next/i }));
+
+    // Step 6 — Password + Confirm + Acknowledgements
+    expect(await screen.findByText(/6\. Security & Confirmation/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Password/i), 'StrongPass123!');
+    await user.type(screen.getByLabelText(/Confirm Password/i), 'StrongPass123!');
+    await user.click(screen.getByLabelText(/Terms of Service/i));
+    await user.click(screen.getByLabelText(/Privacy Policy/i));
+    await user.click(screen.getByLabelText(/paper-trading educational platform/i));
+    await user.click(screen.getByRole('button', { name: /Create Paper Trading Account/i }));
+
+    await waitFor(() => expect(sentBody).toContain('"financialProfileSkipped":true'));
+    expect(sentBody).toContain('"initialCapital":1000000');
   });
 });
