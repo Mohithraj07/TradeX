@@ -3,6 +3,8 @@ package com.tradex.order.controller;
 import com.tradex.auth.security.SecurityUtils;
 import com.tradex.common.exception.TradeXException;
 import com.tradex.common.response.ApiResponse;
+import com.tradex.execution.dto.OrderExecutionSummaryDto;
+import com.tradex.execution.dto.OrderFillDto;
 import com.tradex.execution.engine.ExecutionEngineService;
 import com.tradex.order.dto.ModifyOrderRequest;
 import com.tradex.order.dto.PlaceOrderRequest;
@@ -36,8 +38,10 @@ public class OrderController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<Order>> placeOrder(@Valid @RequestBody PlaceOrderRequest req) {
-        Order order = executionEngine.placeOrder(SecurityUtils.currentUserId(), req);
+    public ResponseEntity<ApiResponse<Order>> placeOrder(
+            @Valid @RequestBody PlaceOrderRequest req,
+            @RequestParam(required = false) String scenario) {
+        Order order = executionEngine.placeOrder(SecurityUtils.currentUserId(), req, scenario);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Order " + order.getStatus().name(), order));
     }
@@ -59,6 +63,16 @@ public class OrderController {
         orderRepository.findByIdAndUserId(id, SecurityUtils.currentUserId())
                 .orElseThrow(() -> new TradeXException("Order not found", HttpStatus.NOT_FOUND));
         return ApiResponse.ok(orderEventRepository.findByOrderIdOrderByCreatedAtAsc(id));
+    }
+
+    @GetMapping("/{id}/fills")
+    public ApiResponse<List<OrderFillDto>> getOrderFills(@PathVariable UUID id) {
+        return ApiResponse.ok(executionEngine.getOrderFills(SecurityUtils.currentUserId(), id));
+    }
+
+    @GetMapping("/{id}/execution-summary")
+    public ApiResponse<OrderExecutionSummaryDto> getExecutionSummary(@PathVariable UUID id) {
+        return ApiResponse.ok(executionEngine.getExecutionSummary(SecurityUtils.currentUserId(), id));
     }
 
     @PutMapping("/{id}/modify")

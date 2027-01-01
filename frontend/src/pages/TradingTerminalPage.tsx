@@ -4,6 +4,8 @@ import { Search, CheckCircle2, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import type { CandlePoint, HoldingRecord, InstrumentView, OrderRecord, PortfolioSummary } from '../types';
 import { CandlestickChart } from '../components/charts/CandlestickChart';
+import { OrderBookPanel } from '../components/execution/OrderBookPanel';
+import { OrderFillsModal } from '../components/execution/OrderFillsModal';
 import { formatINR, formatPct, formatPrice, freshnessBadgeClass } from '../utils/format';
 
 interface CandlesPayload {
@@ -39,6 +41,9 @@ export const TradingTerminalPage: React.FC = () => {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [holdings, setHoldings] = useState<HoldingRecord[]>([]);
   const [bottomTab, setBottomTab] = useState<'ORDERS' | 'HOLDINGS'>('ORDERS');
+  const [scenario, setScenario] = useState<string>('NORMAL');
+  const [depthRefresh, setDepthRefresh] = useState<number>(0);
+  const [fillsOrder, setFillsOrder] = useState<OrderRecord | null>(null);
 
   const refreshAccount = () => {
     apiRequest<PortfolioSummary>('/portfolio').then(setSummary).catch(() => {});
@@ -86,7 +91,7 @@ export const TradingTerminalPage: React.FC = () => {
       const idempotencyKey = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `tx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const res = await apiRequest<OrderRecord>('/orders', {
+      const res = await apiRequest<OrderRecord>(`/orders?scenario=${encodeURIComponent(scenario)}`, {
         method: 'POST',
         body: JSON.stringify({
           symbol: selected.symbol,
@@ -100,7 +105,8 @@ export const TradingTerminalPage: React.FC = () => {
           idempotencyKey,
         }),
       });
-      setOrderMsg({ type: 'ok', text: `${res.orderNumber}: ${res.status} (${res.side} ${res.quantity} ${res.symbol})` });
+      setOrderMsg({ type: 'ok', text: `${res.orderNumber}: ${res.status} (${res.side} ${res.filledQuantity}/${res.quantity} ${res.symbol})` });
+      setDepthRefresh((n) => n + 1);
       refreshAccount();
     } catch (err) {
       setOrderMsg({ type: 'err', text: err instanceof Error ? err.message : 'Order failed' });
@@ -302,6 +308,22 @@ export const TradingTerminalPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Phase 2: Simulated L2 Order Book (5 Bid / 5 Ask) */}
+      {selected && (
+        <OrderBookPanel
+          symbol={selected.symbol}
+          exchangeCode={selected.exchangeCode}
+          currency={selected.currency}
+          scenario={scenario}
+          onScenarioChange={setScenario}
+          onSelectPrice={(p) => {
+            setLimitPrice(String(p.toFixed(2)));
+            if (orderType === 'MARKET') setOrderType('LIMIT');
+          }}
+          refreshTrigger={depthRefresh}
+        />
+      )}
+
       {/* BOTTOM: Orders & Holdings */}
       <div className="rounded-lg border border-slate-800 bg-slate-900/50">
         <div className="flex items-center gap-4 px-4 border-b border-slate-800 text-xs">
@@ -339,9 +361,16 @@ export const TradingTerminalPage: React.FC = () => {
                     <td className="px-3 py-2 text-right tabular-nums">{o.quantity}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{formatPrice(o.averageFillPrice || o.limitPrice, o.currency)}</td>
                     <td className="px-3 py-2"><span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px]">{o.status}</span></td>
-                    <td className="px-3 py-2 text-right">
-                      {(o.status === 'OPEN' || o.status === 'TRIGGER_PENDING') && (
-                        <button onClick={() => handleCancel(o.id)} className="text-rose-400 hover:underline text-[11px]">Cancel</button>
+                    <td className="px-3 py-2 text-right space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => setFillsOrder(o)}
+                        className="text-sky-400 hover:underline text-[11px]"
+                      >
+                        Fills
+                      </button>
+                      {(o.status === 'OPEN' || o.status === 'TRIGGER_PENDING' || o.status === 'PARTIALLY_FILLED') && (
+                        <button type="button" onClick={() => handleCancel(o.id)} className="text-rose-400 hover:underline text-[11px]">Cancel</button>
                       )}
                     </td>
                   </tr>
@@ -380,6 +409,11 @@ export const TradingTerminalPage: React.FC = () => {
           )}
         </div>
       </div>
+      <OrderFillsModal
+        orderId={fillsOrder?.id || null}
+        currency={fillsOrder?.currency || 'INR'}
+        onClose={() => setFillsOrder(null)}
+      />
     </div>
   );
 };

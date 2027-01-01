@@ -9,6 +9,16 @@ import java.util.Map;
 @Service
 public class MarketSessionService {
 
+    private final MarketHolidayCalendar holidayCalendar;
+
+    public MarketSessionService(MarketHolidayCalendar holidayCalendar) {
+        this.holidayCalendar = holidayCalendar;
+    }
+
+    public MarketSessionService() {
+        this(new MarketHolidayCalendar());
+    }
+
     public record MarketSessionStatus(
             String exchangeCode,
             String timezone,
@@ -44,11 +54,11 @@ public class MarketSessionService {
             LocalTime regularOpen, LocalTime regularClose,
             LocalTime preOpen, LocalTime afterClose) {
         ZonedDateTime now = ZonedDateTime.now(zone);
-        DayOfWeek dow = now.getDayOfWeek();
+        LocalDate today = now.toLocalDate();
         LocalTime lt = now.toLocalTime();
 
         String status;
-        if (dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY) {
+        if (!holidayCalendar.isTradingDay(code, today)) {
             status = "CLOSED";
         } else if (!lt.isBefore(regularOpen) && lt.isBefore(regularClose)) {
             status = "OPEN";

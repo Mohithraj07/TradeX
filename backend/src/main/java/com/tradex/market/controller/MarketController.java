@@ -3,6 +3,9 @@ package com.tradex.market.controller;
 import com.tradex.chart.service.TechnicalIndicatorService;
 import com.tradex.common.exception.TradeXException;
 import com.tradex.common.response.ApiResponse;
+import com.tradex.execution.dto.MarketDepthResponse;
+import com.tradex.execution.entity.ExecutionScenario;
+import com.tradex.execution.service.MarketDepthService;
 import com.tradex.instrument.entity.Instrument;
 import com.tradex.instrument.repository.InstrumentRepository;
 import com.tradex.market.entity.MarketQuote;
@@ -13,8 +16,6 @@ import com.tradex.market.service.MarketSessionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
 
 @RestController
@@ -26,18 +27,21 @@ public class MarketController {
     private final MarketQuoteRepository quoteRepository;
     private final OhlcvCandleRepository candleRepository;
     private final TechnicalIndicatorService indicatorService;
+    private final MarketDepthService marketDepthService;
 
     public MarketController(
             MarketSessionService sessionService,
             InstrumentRepository instrumentRepository,
             MarketQuoteRepository quoteRepository,
             OhlcvCandleRepository candleRepository,
-            TechnicalIndicatorService indicatorService) {
+            TechnicalIndicatorService indicatorService,
+            MarketDepthService marketDepthService) {
         this.sessionService = sessionService;
         this.instrumentRepository = instrumentRepository;
         this.quoteRepository = quoteRepository;
         this.candleRepository = candleRepository;
         this.indicatorService = indicatorService;
+        this.marketDepthService = marketDepthService;
     }
 
     @GetMapping("/markets")
@@ -112,41 +116,25 @@ public class MarketController {
         return ApiResponse.ok(payload);
     }
 
-    @GetMapping("/market/depth/{symbol}")
-    public ApiResponse<Map<String, Object>> depth(
+    @GetMapping({"/market/depth/{symbol}", "/markets/depth/{symbol}"})
+    public ApiResponse<MarketDepthResponse> depth(
             @PathVariable String symbol,
-            @RequestParam(required = false) String exchange) {
-        MarketQuote q = (exchange != null && !exchange.isBlank()
-                ? quoteRepository.findBySymbolIgnoreCaseAndExchangeCodeIgnoreCase(symbol, exchange)
-                : quoteRepository.findFirstBySymbolIgnoreCaseOrderByUpdatedAtDesc(symbol))
-                .orElseThrow(() -> new TradeXException("Quote not found for symbol: " + symbol, HttpStatus.NOT_FOUND));
+            @RequestParam(required = false) String exchange,
+            @RequestParam(required = false) String scenario) {
+        return ApiResponse.ok(marketDepthService.getDepth(symbol, exchange, scenario));
+    }
 
-        // Educational simulated 5-level order book clearly labeled SIMULATED
-        List<Map<String, Object>> bids = new ArrayList<>();
-        List<Map<String, Object>> asks = new ArrayList<>();
-        BigDecimal ltp = q.getLastPrice();
-        BigDecimal step = ltp.multiply(new BigDecimal("0.0005")).max(new BigDecimal("0.05")).setScale(2, RoundingMode.HALF_UP);
-        for (int i = 1; i <= 5; i++) {
-            bids.add(Map.of(
-                    "price", ltp.subtract(step.multiply(BigDecimal.valueOf(i))),
-                    "quantity", 120 * i,
-                    "orders", 2 + i
-            ));
-            asks.add(Map.of(
-                    "price", ltp.add(step.multiply(BigDecimal.valueOf(i))),
-                    "quantity", 110 * i,
-                    "orders", 2 + i
-            ));
-        }
-        return ApiResponse.ok(Map.of(
-                "symbol", q.getSymbol(),
-                "exchangeCode", q.getExchangeCode(),
-                "lastPrice", ltp,
-                "spread", step.multiply(new BigDecimal("2")),
-                "mode", "SIMULATED_EDUCATIONAL_DEPTH",
-                "bids", bids,
-                "asks", asks
-        ));
+    @GetMapping("/markets/depth/{symbol}/history")
+    public ApiResponse<List<MarketDepthResponse>> depthHistory(
+            @PathVariable String symbol,
+            @RequestParam(required = false) String exchange,
+            @RequestParam(defaultValue = "10") int limit) {
+        return ApiResponse.ok(marketDepthService.getDepthHistory(symbol, exchange, limit));
+    }
+
+    @GetMapping("/execution/scenarios")
+    public ApiResponse<List<ExecutionScenario>> executionScenarios() {
+        return ApiResponse.ok(marketDepthService.listActiveScenarios());
     }
 
     @GetMapping("/market/heatmap")

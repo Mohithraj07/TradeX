@@ -8,6 +8,17 @@ import com.tradex.common.enums.OrderType;
 import com.tradex.common.exception.TradeXException;
 import com.tradex.currency.service.CurrencyConversionService;
 import com.tradex.execution.charges.ChargesCalculationService;
+import com.tradex.execution.dto.OrderExecutionSummaryDto;
+import com.tradex.execution.dto.OrderFillDto;
+import com.tradex.execution.entity.ExecutionEvent;
+import com.tradex.execution.entity.ExecutionScenario;
+import com.tradex.execution.entity.OrderBookLevel;
+import com.tradex.execution.entity.OrderFill;
+import com.tradex.execution.entity.SimulatedOrderBook;
+import com.tradex.execution.repository.ExecutionEventRepository;
+import com.tradex.execution.repository.OrderBookLevelRepository;
+import com.tradex.execution.repository.OrderFillRepository;
+import com.tradex.execution.service.MarketDepthService;
 import com.tradex.instrument.entity.Instrument;
 import com.tradex.instrument.repository.InstrumentRepository;
 import com.tradex.ledger.service.LedgerService;
@@ -39,22 +50,26 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.*;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Paper-trading order execution engine with strict lock ordering:
+ * TradeX v1.2.0 Phase 2 Paper-Trading Execution Engine.
+ * Strict lock ordering:
  *   1. trading_accounts (FOR UPDATE)
  *   2. orders (FOR UPDATE / @Version)
  *   3. holdings (FOR UPDATE)
+ *   4. order_book_levels (FOR UPDATE)
  *
  * Strictly paper-trading only. Zero real-money or broker execution.
+ * All simulated market depth is labeled source = "SIMULATED_DEPTH".
  */
 @Service
 public class ExecutionEngineService {
 
     private static final Logger log = LoggerFactory.getLogger(ExecutionEngineService.class);
-    private static final BigDecimal SLIPPAGE_FACTOR = new BigDecimal("0.0002"); // 2 bps simulated slippage on MARKET
+    private static final BigDecimal SLIPPAGE_FACTOR = new BigDecimal("0.0002"); // Fallback reservation buffer
 
     private final TradingAccountRepository accountRepository;
     private final InstrumentRepository instrumentRepository;
@@ -69,8 +84,14 @@ public class ExecutionEngineService {
     private final RiskValidationService riskValidationService;
     private final MarketSessionService marketSessionService;
     private final ExecutionFailureRecorder failureRecorder;
+    private final MarketDepthService marketDepthService;
+    private final MarketImpactModel marketImpactModel;
+    private final OrderBookLevelRepository orderBookLevelRepository;
+    private final OrderFillRepository orderFillRepository;
+    private final ExecutionEventRepository executionEventRepository;
     private final TransactionTemplate requiresNewTx;
     private final boolean enforceMarketSession;
+    private final String defaultScenario;
 
     public ExecutionEngineService(
             TradingAccountRepository accountRepository,
@@ -86,8 +107,14 @@ public class ExecutionEngineService {
             RiskValidationService riskValidationService,
             MarketSessionService marketSessionService,
             ExecutionFailureRecorder failureRecorder,
+            MarketDepthService marketDepthService,
+            MarketImpactModel marketImpactModel,
+            OrderBookLevelRepository orderBookLevelRepository,
+            OrderFillRepository orderFillRepository,
+            ExecutionEventRepository executionEventRepository,
             PlatformTransactionManager transactionManager,
-            @Value("${tradex.execution.enforce-market-session:false}") boolean enforceMarketSession) {
+            @Value("${tradex.execution.enforce-market-session:false}") boolean enforceMarketSession,
+            @Value("${tradex.execution.default-scenario:NORMAL}") String defaultScenario) {
         this.accountRepository = accountRepository;
         this.instrumentRepository = instrumentRepository;
         this.quoteRepository = quoteRepository;
@@ -101,13 +128,24 @@ public class ExecutionEngineService {
         this.riskValidationService = riskValidationService;
         this.marketSessionService = marketSessionService;
         this.failureRecorder = failureRecorder;
+        this.marketDepthService = marketDepthService;
+        this.marketImpactModel = marketImpactModel;
+        this.orderBookLevelRepository = orderBookLevelRepository;
+        this.orderFillRepository = orderFillRepository;
+        this.executionEventRepository = executionEventRepository;
         this.requiresNewTx = new TransactionTemplate(transactionManager);
         this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.enforceMarketSession = enforceMarketSession;
+        this.defaultScenario = defaultScenario;
     }
 
     @Transactional
     public Order placeOrder(UUID userId, PlaceOrderRequest req) {
+        return placeOrder(userId, req, defaultScenario);
+    }
+
+    @Transactional
+    public Order placeOrder(UUID userId, PlaceOrderRequest req, String scenarioCode) {
         if (req.idempotencyKey() != null && !req.idempotencyKey().isBlank()) {
             var existing = orderRepository.findByUserIdAndIdempotencyKey(userId, req.idempotencyKey());
             if (existing.isPresent()) return existing.get();
@@ -157,7 +195,6 @@ public class ExecutionEngineService {
         BigDecimal grossValue = refPrice.multiply(req.quantity()).setScale(4, RoundingMode.HALF_UP);
         BigDecimal grossValueInr = grossValue.multiply(fxRate).setScale(4, RoundingMode.HALF_UP);
 
-        // Phase 1D: Pre-trade risk enforcement using existing risk_limits (if configured & enforced)
         riskValidationService.validatePreTrade(account, inst, req.side(), req.quantity(), grossValueInr, null);
 
         ChargesCalculationService.ChargesBreakdown estCharges = chargesService.calculate(inst.getExchangeCode(), req.side(), grossValue);
@@ -217,9 +254,10 @@ public class ExecutionEngineService {
         }
 
         if (isExecutableNow(order, quote)) {
-            executeFill(order, account, quote, fxRate);
+            executeAgainstOrderBook(order, account, inst, quote, fxRate, scenarioCode);
         } else if ("IOC".equals(order.getValidity())) {
             releaseReservation(order, account);
+            order.setRemainingQuantity(BigDecimal.ZERO);
             transition(order, OrderStatus.CANCELLED, "IOC_CANCELLED", "IOC order could not fill immediately; reservation released");
             orderRepository.save(order);
         } else {
@@ -247,7 +285,11 @@ public class ExecutionEngineService {
         }
 
         releaseReservation(order, account);
-        transition(order, OrderStatus.CANCELLED, "CANCELLED", "Order cancelled and reservation released");
+        order.setRemainingQuantity(BigDecimal.ZERO);
+        transition(order, OrderStatus.CANCELLED, "CANCELLED",
+                order.getFilledQuantity().compareTo(BigDecimal.ZERO) > 0
+                        ? "Unfilled remainder cancelled; completed fills preserved and remaining reservation released"
+                        : "Order cancelled and reservation released");
         orderRepository.save(order);
         return order;
     }
@@ -276,7 +318,6 @@ public class ExecutionEngineService {
             throw new TradeXException("Modified quantity cannot be less than already filled quantity (" + order.getFilledQuantity() + ")", HttpStatus.BAD_REQUEST);
         }
 
-        // Phase 1.1 MAJOR-3 FIX: Re-validate STOP_LIMIT trigger/limit price invariants before mutating state
         validateStopLimitInvariant(order.getSide(), order.getOrderType(), newLimit, newTrigger);
 
         BigDecimal newRemaining = newQty.subtract(order.getFilledQuantity()).max(BigDecimal.ZERO);
@@ -303,7 +344,6 @@ public class ExecutionEngineService {
             order.setEstimatedCharges(newCharges.totalCharges().multiply(fxRate).setScale(4, RoundingMode.HALF_UP));
             accountRepository.save(account);
         } else if (order.getSide() == OrderSide.SELL) {
-            // Phase 1B FIX: Lock holding and validate/adjust reservedQuantity on SELL modification
             Holding holding = holdingRepository.findByAccountIdAndInstrumentIdForUpdate(account.getId(), order.getInstrumentId())
                     .orElseThrow(() -> new TradeXException("Holding not found for SELL order modification", HttpStatus.NOT_FOUND));
             BigDecimal oldRemaining = order.getRemainingQuantity();
@@ -342,8 +382,6 @@ public class ExecutionEngineService {
                 continue;
             }
             try {
-                // Phase 1.1 MAJOR-1 FIX: Execute inside an explicit REQUIRES_NEW TransactionTemplate
-                // (avoids Spring @Transactional self-invocation proxy bypass).
                 requiresNewTx.executeWithoutResult(status ->
                         processSingleOrder(candidate.getId(), candidate.getAccountId(), candidate.getUserId()));
             } catch (Exception ex) {
@@ -368,15 +406,15 @@ public class ExecutionEngineService {
         Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
         if (order == null || OrderStateMachine.isTerminal(order.getStatus())) return;
 
+        Instrument inst = instrumentRepository.findById(order.getInstrumentId()).orElse(null);
         MarketQuote quote = quoteRepository.findByInstrumentId(order.getInstrumentId()).orElse(null);
-        if (quote == null) return;
+        if (inst == null || quote == null) return;
 
         if (enforceMarketSession) {
             var session = marketSessionService.getStatus(order.getExchangeCode());
             if (!session.tradingAllowed()) return;
         }
 
-        // Phase 1E: Latch STOP / STOP_LIMIT trigger idempotently
         if (order.getStatus() == OrderStatus.TRIGGER_PENDING && isStopTriggered(order, quote)) {
             latchStopTrigger(order, quote);
             orderRepository.save(order);
@@ -384,7 +422,7 @@ public class ExecutionEngineService {
 
         if (isExecutableNow(order, quote)) {
             BigDecimal fx = fxService.getRateToInr(order.getCurrency());
-            executeFill(order, account, quote, fx);
+            executeAgainstOrderBook(order, account, inst, quote, fx, defaultScenario);
             failureRecorder.markResolved(order.getId());
         }
     }
@@ -403,11 +441,405 @@ public class ExecutionEngineService {
             if (!OrderStateMachine.canTransition(order.getStatus(), OrderStatus.EXPIRED)) continue;
 
             releaseReservation(order, account);
+            order.setRemainingQuantity(BigDecimal.ZERO);
             transition(order, OrderStatus.EXPIRED, "EXPIRED", "Order expired and remaining reservation released");
             orderRepository.save(order);
             count++;
         }
         return count;
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderFillDto> getOrderFills(UUID userId, UUID orderId) {
+        orderRepository.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new TradeXException("Order not found", HttpStatus.NOT_FOUND));
+        return orderFillRepository.findByOrderIdOrderByFillSeqAsc(orderId).stream()
+                .map(f -> new OrderFillDto(
+                        f.getId(), f.getOrderId(), f.getTradeId(), f.getOrderBookId(),
+                        f.getFillSeq(), f.getQuantity(), f.getReferencePrice(),
+                        f.getExecutablePrice(), f.getExecutionPrice(), f.getLiquidityFlag(),
+                        f.getSpreadBps(), f.getSlippageBps(), f.getMarketImpactBps(),
+                        f.getChargesInr(), f.getRealizedPnlInr(), f.getScenarioCode(),
+                        f.getSource(), f.getExecutedAt()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public OrderExecutionSummaryDto getExecutionSummary(UUID userId, UUID orderId) {
+        Order order = orderRepository.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new TradeXException("Order not found", HttpStatus.NOT_FOUND));
+        List<OrderFill> fills = orderFillRepository.findByOrderIdOrderByFillSeqAsc(orderId);
+
+        BigDecimal totalQty = BigDecimal.ZERO;
+        BigDecimal wSpread = BigDecimal.ZERO;
+        BigDecimal wSlip = BigDecimal.ZERO;
+        BigDecimal wImpact = BigDecimal.ZERO;
+        BigDecimal totalCharges = BigDecimal.ZERO;
+        BigDecimal totalRealized = BigDecimal.ZERO;
+        for (OrderFill f : fills) {
+            totalQty = totalQty.add(f.getQuantity());
+            wSpread = wSpread.add(f.getSpreadBps().multiply(f.getQuantity()));
+            wSlip = wSlip.add(f.getSlippageBps().multiply(f.getQuantity()));
+            wImpact = wImpact.add(f.getMarketImpactBps().multiply(f.getQuantity()));
+            totalCharges = totalCharges.add(f.getChargesInr());
+            totalRealized = totalRealized.add(f.getRealizedPnlInr());
+        }
+        BigDecimal avgSpread = totalQty.compareTo(BigDecimal.ZERO) > 0
+                ? wSpread.divide(totalQty, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        BigDecimal avgSlip = totalQty.compareTo(BigDecimal.ZERO) > 0
+                ? wSlip.divide(totalQty, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        BigDecimal avgImpact = totalQty.compareTo(BigDecimal.ZERO) > 0
+                ? wImpact.divide(totalQty, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        BigDecimal fillPct = order.getQuantity().compareTo(BigDecimal.ZERO) > 0
+                ? order.getFilledQuantity().multiply(new BigDecimal("100")).divide(order.getQuantity(), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        return new OrderExecutionSummaryDto(
+                order.getId(), order.getOrderNumber(), order.getSymbol(), order.getExchangeCode(),
+                order.getSide().name(), order.getOrderType().name(), order.getStatus().name(),
+                order.getQuantity(), order.getFilledQuantity(), order.getRemainingQuantity(),
+                fillPct, order.getAverageFillPrice(), totalCharges, totalRealized,
+                avgSpread, avgSlip, avgImpact, fills.size(),
+                SimulatedOrderBook.SOURCE_SIMULATED_DEPTH, order.getRejectionReason()
+        );
+    }
+
+    /**
+     * Multi-level partial-fill execution against the 5-level synthetic L2 order book.
+     * Price-time priority: BUY matches ASK levels ascending (best ask first);
+     * SELL matches BID levels ascending by level_index (highest bid first).
+     */
+    private void executeAgainstOrderBook(
+            Order order,
+            TradingAccount account,
+            Instrument inst,
+            MarketQuote quote,
+            BigDecimal fxRate,
+            String scenarioCode) {
+
+        ExecutionScenario scenario = marketDepthService.resolveScenario(scenarioCode);
+        SimulatedOrderBook book = marketDepthService.getOrCreateActiveBook(inst, quote, scenario.getCode());
+        String matchSide = order.getSide() == OrderSide.BUY ? "ASK" : "BID";
+
+        // Lock Order #4: order_book_levels
+        List<OrderBookLevel> levels = orderBookLevelRepository.findByOrderBookIdAndSideForUpdate(book.getId(), matchSide);
+
+        BigDecimal remaining = order.getRemainingQuantity();
+        if (remaining.compareTo(BigDecimal.ZERO) <= 0) return;
+
+        BigDecimal avgLevelQty = computeAverageAvailableLevelQty(levels);
+        int nextSeq = orderFillRepository.findMaxFillSeqByOrderId(order.getId()) + 1;
+
+        BigDecimal batchFilledQty = BigDecimal.ZERO;
+        BigDecimal batchGross = BigDecimal.ZERO;
+        BigDecimal batchNotionalUnrounded = BigDecimal.ZERO;
+        BigDecimal batchGrossInr = BigDecimal.ZERO;
+        BigDecimal batchBrokerage = BigDecimal.ZERO;
+        BigDecimal batchTaxes = BigDecimal.ZERO;
+        BigDecimal batchChargesInr = BigDecimal.ZERO;
+        BigDecimal batchRealizedPnlInr = BigDecimal.ZERO;
+        BigDecimal batchSlippageWeighted = BigDecimal.ZERO;
+        List<OrderFill> createdFills = new ArrayList<>();
+
+        boolean isLimitBounded = (order.getOrderType() == OrderType.LIMIT
+                || order.getOrderType() == OrderType.STOP_LIMIT
+                || order.getOrderType() == OrderType.GTT)
+                && order.getLimitPrice() != null;
+
+        for (OrderBookLevel level : levels) {
+            if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
+            if (level.getRemainingQuantity().compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            // Strict limit-price protection: do not consume book levels beyond limit price
+            if (isLimitBounded) {
+                if (order.getSide() == OrderSide.BUY && level.getPrice().compareTo(order.getLimitPrice()) > 0) {
+                    break;
+                }
+                if (order.getSide() == OrderSide.SELL && level.getPrice().compareTo(order.getLimitPrice()) < 0) {
+                    break;
+                }
+            }
+
+            BigDecimal sliceQty = remaining.min(level.getRemainingQuantity()).setScale(8, RoundingMode.HALF_UP);
+            if (sliceQty.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            MarketImpactModel.ImpactResult impact = marketImpactModel.computeImpact(
+                    order.getSide(),
+                    book.getReferencePrice(),
+                    level.getPrice(),
+                    book.getBestBid(),
+                    book.getBestAsk(),
+                    sliceQty,
+                    avgLevelQty,
+                    isLimitBounded ? order.getLimitPrice() : null,
+                    scenario
+            );
+
+            BigDecimal execPrice = impact.executionPrice();
+            BigDecimal grossValue = execPrice.multiply(sliceQty).setScale(4, RoundingMode.HALF_UP);
+            BigDecimal grossValueInr = grossValue.multiply(fxRate).setScale(4, RoundingMode.HALF_UP);
+            ChargesCalculationService.ChargesBreakdown charges = chargesService.calculate(order.getExchangeCode(), order.getSide(), grossValue);
+            BigDecimal sliceChargesInr = charges.totalCharges().multiply(fxRate).setScale(4, RoundingMode.HALF_UP);
+            BigDecimal sliceRealizedPnlInr = BigDecimal.ZERO;
+
+            // Persist fill slice first so its UUID is available for idempotent ledger_transactions keys
+            OrderFill fill = new OrderFill();
+            fill.setId(UUID.randomUUID());
+            fill.setOrderId(order.getId());
+            fill.setOrderBookId(book.getId());
+            fill.setFillSeq(nextSeq++);
+            fill.setQuantity(sliceQty);
+            fill.setReferencePrice(impact.referencePrice());
+            fill.setExecutablePrice(impact.executablePrice());
+            fill.setExecutionPrice(execPrice);
+            fill.setLiquidityFlag(isLimitBounded && execPrice.compareTo(order.getLimitPrice()) == 0 ? "MAKER" : "TAKER");
+            fill.setSpreadBps(impact.spreadBps());
+            fill.setSlippageBps(impact.slippageBps());
+            fill.setMarketImpactBps(impact.marketImpactBps());
+            fill.setChargesInr(sliceChargesInr);
+            fill.setScenarioCode(scenario.getCode());
+            fill.setSource(SimulatedOrderBook.SOURCE_SIMULATED_DEPTH);
+
+            if (order.getSide() == OrderSide.BUY) {
+                BigDecimal oldReserved = order.getReservedAmountInr();
+                BigDecimal sliceReserved;
+                if (sliceQty.compareTo(remaining) == 0) {
+                    sliceReserved = oldReserved;
+                } else {
+                    sliceReserved = oldReserved.multiply(sliceQty)
+                            .divide(remaining, 4, RoundingMode.HALF_UP)
+                            .min(oldReserved);
+                }
+                BigDecimal actualDebitInr = grossValueInr.add(sliceChargesInr);
+                account.setReservedBalance(account.getReservedBalance().subtract(sliceReserved).max(BigDecimal.ZERO));
+                BigDecimal refundOrDiff = sliceReserved.subtract(actualDebitInr);
+                account.setAvailableBalance(account.getAvailableBalance().add(refundOrDiff));
+                if (account.getAvailableBalance().compareTo(BigDecimal.ZERO) < 0) {
+                    throw new TradeXException("Insufficient balance to cover simulated execution slippage/charges", HttpStatus.BAD_REQUEST);
+                }
+                order.setReservedAmountInr(oldReserved.subtract(sliceReserved).max(BigDecimal.ZERO));
+
+                Holding h = holdingRepository.findByAccountIdAndInstrumentIdForUpdate(account.getId(), order.getInstrumentId())
+                        .orElseGet(() -> {
+                            Holding nh = new Holding();
+                            nh.setUserId(order.getUserId());
+                            nh.setAccountId(account.getId());
+                            nh.setInstrumentId(order.getInstrumentId());
+                            nh.setSymbol(order.getSymbol());
+                            nh.setExchangeCode(order.getExchangeCode());
+                            nh.setCurrency(order.getCurrency());
+                            return nh;
+                        });
+                BigDecimal newQty = h.getQuantity().add(sliceQty);
+                BigDecimal newInvested = h.getInvestedAmount().add(grossValue);
+                BigDecimal newInvestedInr = h.getInvestedAmountInr().add(grossValueInr);
+                h.setQuantity(newQty);
+                h.setInvestedAmount(newInvested);
+                h.setInvestedAmountInr(newInvestedInr);
+                h.setAvgBuyPrice(newInvested.divide(newQty, 6, RoundingMode.HALF_UP));
+                h.setAvgBuyFxRate(newInvestedInr.divide(newInvested, 8, RoundingMode.HALF_UP));
+                holdingRepository.save(h);
+
+                ledgerService.recordIdempotentDoubleEntry(
+                        "FILL:" + fill.getId() + ":BUY",
+                        account.getId(), order.getUserId(), "TRADE_BUY", order.getId(),
+                        "HOLDINGS_ASSET", "CASH_AVAILABLE", grossValueInr, "INR",
+                        "BUY fill #" + fill.getFillSeq() + " " + sliceQty.stripTrailingZeros().toPlainString()
+                                + " " + order.getSymbol() + " @ " + execPrice);
+                if (sliceChargesInr.compareTo(BigDecimal.ZERO) > 0) {
+                    ledgerService.recordIdempotentDoubleEntry(
+                            "FILL:" + fill.getId() + ":CHARGES",
+                            account.getId(), order.getUserId(), "TRADE_CHARGES", order.getId(),
+                            "TRADING_CHARGES_EXPENSE", "CASH_AVAILABLE", sliceChargesInr, "INR",
+                            "Simulated charges for BUY fill #" + fill.getFillSeq() + " " + order.getSymbol());
+                }
+            } else {
+                Holding h = holdingRepository.findByAccountIdAndInstrumentIdForUpdate(account.getId(), order.getInstrumentId())
+                        .orElseThrow(() -> new TradeXException("Holding not found during sell execution", HttpStatus.INTERNAL_SERVER_ERROR));
+                BigDecimal costBasisInr = h.getInvestedAmountInr()
+                        .multiply(sliceQty)
+                        .divide(h.getQuantity(), 4, RoundingMode.HALF_UP);
+                BigDecimal costBasisNative = h.getInvestedAmount()
+                        .multiply(sliceQty)
+                        .divide(h.getQuantity(), 4, RoundingMode.HALF_UP);
+
+                sliceRealizedPnlInr = grossValueInr.subtract(sliceChargesInr).subtract(costBasisInr).setScale(4, RoundingMode.HALF_UP);
+                BigDecimal netProceedsInr = grossValueInr.subtract(sliceChargesInr);
+
+                h.setQuantity(h.getQuantity().subtract(sliceQty).max(BigDecimal.ZERO));
+                h.setReservedQuantity(h.getReservedQuantity().subtract(sliceQty).max(BigDecimal.ZERO));
+                h.setInvestedAmount(h.getInvestedAmount().subtract(costBasisNative).max(BigDecimal.ZERO));
+                h.setInvestedAmountInr(h.getInvestedAmountInr().subtract(costBasisInr).max(BigDecimal.ZERO));
+                h.setRealizedPnlInr(h.getRealizedPnlInr().add(sliceRealizedPnlInr));
+                if (h.getQuantity().compareTo(BigDecimal.ZERO) == 0) {
+                    h.setAvgBuyPrice(BigDecimal.ZERO);
+                }
+                holdingRepository.save(h);
+
+                account.setAvailableBalance(account.getAvailableBalance().add(netProceedsInr));
+                account.setRealizedPnl(account.getRealizedPnl().add(sliceRealizedPnlInr));
+
+                ledgerService.recordIdempotentDoubleEntry(
+                        "FILL:" + fill.getId() + ":SELL_COST",
+                        account.getId(), order.getUserId(), "TRADE_SELL_COST", order.getId(),
+                        "CASH_AVAILABLE", "HOLDINGS_ASSET", costBasisInr, "INR",
+                        "SELL cost basis release fill #" + fill.getFillSeq() + " " + sliceQty.stripTrailingZeros().toPlainString() + " " + order.getSymbol());
+                BigDecimal grossGainOrLoss = grossValueInr.subtract(costBasisInr).setScale(4, RoundingMode.HALF_UP);
+                if (grossGainOrLoss.compareTo(BigDecimal.ZERO) > 0) {
+                    ledgerService.recordIdempotentDoubleEntry(
+                            "FILL:" + fill.getId() + ":SELL_GAIN",
+                            account.getId(), order.getUserId(), "TRADE_SELL_GAIN", order.getId(),
+                            "CASH_AVAILABLE", "REALIZED_PNL", grossGainOrLoss, "INR",
+                            "Realized gain on SELL fill #" + fill.getFillSeq() + " " + order.getSymbol() + " @ " + execPrice);
+                } else if (grossGainOrLoss.compareTo(BigDecimal.ZERO) < 0) {
+                    ledgerService.recordIdempotentDoubleEntry(
+                            "FILL:" + fill.getId() + ":SELL_LOSS",
+                            account.getId(), order.getUserId(), "TRADE_SELL_LOSS", order.getId(),
+                            "REALIZED_PNL", "CASH_AVAILABLE", grossGainOrLoss.abs(), "INR",
+                            "Realized loss on SELL fill #" + fill.getFillSeq() + " " + order.getSymbol() + " @ " + execPrice);
+                }
+                if (sliceChargesInr.compareTo(BigDecimal.ZERO) > 0) {
+                    ledgerService.recordIdempotentDoubleEntry(
+                            "FILL:" + fill.getId() + ":CHARGES",
+                            account.getId(), order.getUserId(), "TRADE_CHARGES", order.getId(),
+                            "TRADING_CHARGES_EXPENSE", "CASH_AVAILABLE", sliceChargesInr, "INR",
+                            "Simulated charges for SELL fill #" + fill.getFillSeq() + " " + order.getSymbol());
+                }
+            }
+
+            fill.setRealizedPnlInr(sliceRealizedPnlInr);
+            fill = orderFillRepository.save(fill);
+            createdFills.add(fill);
+
+            recordExecutionEvent(order.getId(), fill.getId(), "LEVEL_MATCHED",
+                    "{\"levelIndex\":" + level.getLevelIndex()
+                            + ",\"qty\":" + sliceQty.stripTrailingZeros().toPlainString()
+                            + ",\"execPrice\":" + execPrice.toPlainString()
+                            + ",\"impactBps\":" + impact.marketImpactBps().toPlainString()
+                            + ",\"source\":\"SIMULATED_DEPTH\"}");
+
+            // Consume resting book liquidity
+            level.setRemainingQuantity(level.getRemainingQuantity().subtract(sliceQty).max(BigDecimal.ZERO));
+            orderBookLevelRepository.save(level);
+
+            remaining = remaining.subtract(sliceQty).max(BigDecimal.ZERO);
+            batchFilledQty = batchFilledQty.add(sliceQty);
+            batchGross = batchGross.add(grossValue);
+            batchNotionalUnrounded = batchNotionalUnrounded.add(execPrice.multiply(sliceQty));
+            batchGrossInr = batchGrossInr.add(grossValueInr);
+            batchBrokerage = batchBrokerage.add(charges.brokerage());
+            batchTaxes = batchTaxes.add(charges.taxesAndFees());
+            batchChargesInr = batchChargesInr.add(sliceChargesInr);
+            batchRealizedPnlInr = batchRealizedPnlInr.add(sliceRealizedPnlInr);
+            batchSlippageWeighted = batchSlippageWeighted.add(execPrice.subtract(book.getReferencePrice()).abs().multiply(sliceQty));
+        }
+
+        if (batchFilledQty.compareTo(BigDecimal.ZERO) == 0) {
+            if (order.getOrderType() == OrderType.MARKET || "IOC".equals(order.getValidity())) {
+                releaseReservation(order, account);
+                order.setRemainingQuantity(BigDecimal.ZERO);
+                order.setRejectionReason("No synthetic liquidity available to execute order");
+                transition(order, OrderStatus.CANCELLED, "LIQUIDITY_EXHAUSTED",
+                        "Cancelled due to zero available synthetic liquidity");
+                recordExecutionEvent(order.getId(), null, "LIQUIDITY_EXHAUSTED",
+                        "{\"filledQty\":0,\"cancelledRemainder\":" + order.getQuantity().stripTrailingZeros().toPlainString() + "}");
+                orderRepository.save(order);
+            }
+            return;
+        }
+
+        accountRepository.save(account);
+
+        // Compute weighted average fill price across ALL fills for this order
+        BigDecimal prevFilled = order.getFilledQuantity();
+        BigDecimal prevAvg = order.getAverageFillPrice() != null ? order.getAverageFillPrice() : BigDecimal.ZERO;
+        BigDecimal newTotalFilled = prevFilled.add(batchFilledQty);
+        BigDecimal batchAvgPrice = batchNotionalUnrounded.divide(batchFilledQty, 6, RoundingMode.HALF_UP);
+        BigDecimal newAvgFillPrice = prevFilled.multiply(prevAvg)
+                .add(batchFilledQty.multiply(batchAvgPrice))
+                .divide(newTotalFilled, 6, RoundingMode.HALF_UP);
+
+        // Create Trade summary record for this execution batch (linked to order_fills.trade_id)
+        Trade trade = new Trade();
+        trade.setTradeNumber("TRD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        trade.setOrderId(order.getId());
+        trade.setUserId(order.getUserId());
+        trade.setAccountId(account.getId());
+        trade.setInstrumentId(order.getInstrumentId());
+        trade.setSymbol(order.getSymbol());
+        trade.setExchangeCode(order.getExchangeCode());
+        trade.setSide(order.getSide());
+        trade.setQuantity(batchFilledQty);
+        trade.setPrice(batchAvgPrice);
+        trade.setCurrency(order.getCurrency());
+        trade.setFxRateToInr(fxRate);
+        trade.setGrossValue(batchGross);
+        trade.setGrossValueInr(batchGrossInr);
+        trade.setBrokerage(batchBrokerage);
+        trade.setTaxesAndFees(batchTaxes);
+        trade.setTotalChargesInr(batchChargesInr);
+        trade.setRealizedPnlInr(batchRealizedPnlInr);
+        trade.setSlippageAmount(batchSlippageWeighted.divide(batchFilledQty, 6, RoundingMode.HALF_UP));
+        trade.setExecutionMode(SimulatedOrderBook.SOURCE_SIMULATED_DEPTH);
+        trade = tradeRepository.save(trade);
+
+        for (OrderFill f : createdFills) {
+            f.setTradeId(trade.getId());
+            orderFillRepository.save(f);
+        }
+
+        order.setFilledQuantity(newTotalFilled);
+        order.setRemainingQuantity(remaining);
+        order.setAverageFillPrice(newAvgFillPrice);
+        order.setActualCharges(order.getActualCharges().add(batchChargesInr));
+
+        if (remaining.compareTo(BigDecimal.ZERO) == 0) {
+            transition(order, OrderStatus.FILLED, "FILLED",
+                    "Executed " + newTotalFilled.stripTrailingZeros().toPlainString()
+                            + " @ avg " + newAvgFillPrice + " " + order.getCurrency()
+                            + " across " + createdFills.size() + " fill(s) [SIMULATED_DEPTH]");
+        } else {
+            // Partially filled across available levels
+            if (order.getStatus() != OrderStatus.PARTIALLY_FILLED) {
+                transition(order, OrderStatus.PARTIALLY_FILLED, "PARTIALLY_FILLED",
+                        "Partially executed " + batchFilledQty.stripTrailingZeros().toPlainString()
+                                + " @ avg " + batchAvgPrice + " (" + remaining.stripTrailingZeros().toPlainString() + " remaining)");
+            } else {
+                recordEvent(order, "PARTIALLY_FILLED", order.getStatus().name(), order.getStatus().name(),
+                        "Additional partial fill " + batchFilledQty.stripTrailingZeros().toPlainString()
+                                + " @ avg " + batchAvgPrice + " (" + remaining.stripTrailingZeros().toPlainString() + " remaining)");
+            }
+
+            // APPROVED DECISION (Part B #2): Exhausted MARKET (or IOC) orders cancel their unfilled remainder!
+            if (order.getOrderType() == OrderType.MARKET || "IOC".equals(order.getValidity())) {
+                BigDecimal cancelledRemainder = remaining;
+                releaseReservation(order, account);
+                order.setRemainingQuantity(BigDecimal.ZERO);
+                order.setRejectionReason("Unfilled remainder cancelled due to exhausted synthetic liquidity");
+                recordExecutionEvent(order.getId(), null, "LIQUIDITY_EXHAUSTED",
+                        "{\"filledQty\":" + newTotalFilled.stripTrailingZeros().toPlainString()
+                                + ",\"cancelledRemainder\":" + cancelledRemainder.stripTrailingZeros().toPlainString()
+                                + ",\"source\":\"SIMULATED_DEPTH\"}");
+                transition(order, OrderStatus.CANCELLED, "REMAINDER_CANCELLED",
+                        "Synthetic liquidity exhausted. Filled " + newTotalFilled.stripTrailingZeros().toPlainString()
+                                + ", cancelled remainder " + cancelledRemainder.stripTrailingZeros().toPlainString()
+                                + "; remaining reservation released.");
+            }
+        }
+        orderRepository.save(order);
+    }
+
+    private BigDecimal computeAverageAvailableLevelQty(List<OrderBookLevel> levels) {
+        BigDecimal sum = BigDecimal.ZERO;
+        int count = 0;
+        for (OrderBookLevel l : levels) {
+            if (l.getRemainingQuantity().compareTo(BigDecimal.ZERO) > 0) {
+                sum = sum.add(l.getRemainingQuantity());
+                count++;
+            }
+        }
+        if (count == 0) return BigDecimal.ZERO;
+        return sum.divide(BigDecimal.valueOf(count), 8, RoundingMode.HALF_UP);
     }
 
     private void releaseReservation(Order order, TradingAccount account) {
@@ -433,138 +865,6 @@ public class ExecutionEngineService {
         }
         recordEvent(order, "TRIGGERED", prev, order.getStatus().name(),
                 "Stop triggered at LTP " + quote.getLastPrice() + " (trigger " + order.getTriggerPrice() + ")");
-    }
-
-    private void executeFill(Order order, TradingAccount account, MarketQuote quote, BigDecimal fxRate) {
-        OrderStateMachine.requireTransition(order.getStatus(), OrderStatus.FILLED);
-
-        BigDecimal execPrice = calculateExecutionPrice(order, quote);
-        BigDecimal qty = order.getRemainingQuantity();
-        BigDecimal grossValue = execPrice.multiply(qty).setScale(4, RoundingMode.HALF_UP);
-        BigDecimal grossValueInr = grossValue.multiply(fxRate).setScale(4, RoundingMode.HALF_UP);
-
-        ChargesCalculationService.ChargesBreakdown charges = chargesService.calculate(order.getExchangeCode(), order.getSide(), grossValue);
-        BigDecimal totalChargesInr = charges.totalCharges().multiply(fxRate).setScale(4, RoundingMode.HALF_UP);
-        BigDecimal realizedPnlInr = BigDecimal.ZERO;
-
-        if (order.getSide() == OrderSide.BUY) {
-            BigDecimal actualDebitInr = grossValueInr.add(totalChargesInr);
-            BigDecimal reserved = order.getReservedAmountInr();
-            account.setReservedBalance(account.getReservedBalance().subtract(reserved).max(BigDecimal.ZERO));
-            BigDecimal refundOrDiff = reserved.subtract(actualDebitInr);
-            account.setAvailableBalance(account.getAvailableBalance().add(refundOrDiff));
-            if (account.getAvailableBalance().compareTo(BigDecimal.ZERO) < 0) {
-                throw new TradeXException("Insufficient balance to cover execution slippage/charges", HttpStatus.BAD_REQUEST);
-            }
-            order.setReservedAmountInr(BigDecimal.ZERO);
-
-            Holding h = holdingRepository.findByAccountIdAndInstrumentIdForUpdate(account.getId(), order.getInstrumentId())
-                    .orElseGet(() -> {
-                        Holding nh = new Holding();
-                        nh.setUserId(order.getUserId());
-                        nh.setAccountId(account.getId());
-                        nh.setInstrumentId(order.getInstrumentId());
-                        nh.setSymbol(order.getSymbol());
-                        nh.setExchangeCode(order.getExchangeCode());
-                        nh.setCurrency(order.getCurrency());
-                        return nh;
-                    });
-            BigDecimal newQty = h.getQuantity().add(qty);
-            BigDecimal newInvested = h.getInvestedAmount().add(grossValue);
-            BigDecimal newInvestedInr = h.getInvestedAmountInr().add(grossValueInr);
-            h.setQuantity(newQty);
-            h.setInvestedAmount(newInvested);
-            h.setInvestedAmountInr(newInvestedInr);
-            h.setAvgBuyPrice(newInvested.divide(newQty, 6, RoundingMode.HALF_UP));
-            h.setAvgBuyFxRate(newInvestedInr.divide(newInvested, 8, RoundingMode.HALF_UP));
-            holdingRepository.save(h);
-
-            ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_BUY", order.getId(),
-                    "HOLDINGS_ASSET", "CASH_AVAILABLE", grossValueInr, "INR",
-                    "BUY " + qty.stripTrailingZeros().toPlainString() + " " + order.getSymbol() + " @ " + execPrice);
-            if (totalChargesInr.compareTo(BigDecimal.ZERO) > 0) {
-                ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_CHARGES", order.getId(),
-                        "TRADING_CHARGES_EXPENSE", "CASH_AVAILABLE", totalChargesInr, "INR",
-                        "Simulated charges for BUY " + order.getSymbol());
-            }
-        } else {
-            Holding h = holdingRepository.findByAccountIdAndInstrumentIdForUpdate(account.getId(), order.getInstrumentId())
-                    .orElseThrow(() -> new TradeXException("Holding not found during sell execution", HttpStatus.INTERNAL_SERVER_ERROR));
-            BigDecimal costBasisInr = h.getInvestedAmountInr()
-                    .multiply(qty)
-                    .divide(h.getQuantity(), 4, RoundingMode.HALF_UP);
-            BigDecimal costBasisNative = h.getInvestedAmount()
-                    .multiply(qty)
-                    .divide(h.getQuantity(), 4, RoundingMode.HALF_UP);
-
-            realizedPnlInr = grossValueInr.subtract(totalChargesInr).subtract(costBasisInr).setScale(4, RoundingMode.HALF_UP);
-            BigDecimal netProceedsInr = grossValueInr.subtract(totalChargesInr);
-
-            h.setQuantity(h.getQuantity().subtract(qty).max(BigDecimal.ZERO));
-            h.setReservedQuantity(h.getReservedQuantity().subtract(qty).max(BigDecimal.ZERO));
-            h.setInvestedAmount(h.getInvestedAmount().subtract(costBasisNative).max(BigDecimal.ZERO));
-            h.setInvestedAmountInr(h.getInvestedAmountInr().subtract(costBasisInr).max(BigDecimal.ZERO));
-            h.setRealizedPnlInr(h.getRealizedPnlInr().add(realizedPnlInr));
-            if (h.getQuantity().compareTo(BigDecimal.ZERO) == 0) {
-                h.setAvgBuyPrice(BigDecimal.ZERO);
-            }
-            holdingRepository.save(h);
-
-            account.setAvailableBalance(account.getAvailableBalance().add(netProceedsInr));
-            account.setRealizedPnl(account.getRealizedPnl().add(realizedPnlInr));
-
-            ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_SELL_COST", order.getId(),
-                    "CASH_AVAILABLE", "HOLDINGS_ASSET", costBasisInr, "INR",
-                    "SELL cost basis release for " + qty.stripTrailingZeros().toPlainString() + " " + order.getSymbol());
-            BigDecimal grossGainOrLoss = grossValueInr.subtract(costBasisInr).setScale(4, RoundingMode.HALF_UP);
-            if (grossGainOrLoss.compareTo(BigDecimal.ZERO) > 0) {
-                ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_SELL_GAIN", order.getId(),
-                        "CASH_AVAILABLE", "REALIZED_PNL", grossGainOrLoss, "INR",
-                        "Realized gain on SELL " + order.getSymbol() + " @ " + execPrice);
-            } else if (grossGainOrLoss.compareTo(BigDecimal.ZERO) < 0) {
-                ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_SELL_LOSS", order.getId(),
-                        "REALIZED_PNL", "CASH_AVAILABLE", grossGainOrLoss.abs(), "INR",
-                        "Realized loss on SELL " + order.getSymbol() + " @ " + execPrice);
-            }
-            if (totalChargesInr.compareTo(BigDecimal.ZERO) > 0) {
-                ledgerService.recordDoubleEntry(account.getId(), order.getUserId(), "TRADE_CHARGES", order.getId(),
-                        "TRADING_CHARGES_EXPENSE", "CASH_AVAILABLE", totalChargesInr, "INR",
-                        "Simulated charges for SELL " + order.getSymbol());
-            }
-        }
-
-        accountRepository.save(account);
-
-        Trade trade = new Trade();
-        trade.setTradeNumber("TRD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        trade.setOrderId(order.getId());
-        trade.setUserId(order.getUserId());
-        trade.setAccountId(account.getId());
-        trade.setInstrumentId(order.getInstrumentId());
-        trade.setSymbol(order.getSymbol());
-        trade.setExchangeCode(order.getExchangeCode());
-        trade.setSide(order.getSide());
-        trade.setQuantity(qty);
-        trade.setPrice(execPrice);
-        trade.setCurrency(order.getCurrency());
-        trade.setFxRateToInr(fxRate);
-        trade.setGrossValue(grossValue);
-        trade.setGrossValueInr(grossValueInr);
-        trade.setBrokerage(charges.brokerage());
-        trade.setTaxesAndFees(charges.taxesAndFees());
-        trade.setTotalChargesInr(totalChargesInr);
-        trade.setRealizedPnlInr(realizedPnlInr);
-        trade.setSlippageAmount(execPrice.subtract(quote.getLastPrice()).abs());
-        trade.setExecutionMode(quote.getFreshness());
-        tradeRepository.save(trade);
-
-        order.setFilledQuantity(order.getQuantity());
-        order.setRemainingQuantity(BigDecimal.ZERO);
-        order.setAverageFillPrice(execPrice);
-        order.setActualCharges(totalChargesInr);
-        transition(order, OrderStatus.FILLED, "FILLED",
-                "Executed " + qty.stripTrailingZeros().toPlainString() + " @ " + execPrice + " " + order.getCurrency());
-        orderRepository.save(order);
     }
 
     private void validateOrderPrices(PlaceOrderRequest req) {
@@ -630,18 +930,6 @@ public class ExecutionEngineService {
         };
     }
 
-    private BigDecimal calculateExecutionPrice(Order order, MarketQuote quote) {
-        if (order.getOrderType() == OrderType.MARKET || order.getOrderType() == OrderType.STOP_LOSS) {
-            BigDecimal base = order.getSide() == OrderSide.BUY
-                    ? (quote.getAskPrice() != null ? quote.getAskPrice() : quote.getLastPrice())
-                    : (quote.getBidPrice() != null ? quote.getBidPrice() : quote.getLastPrice());
-            BigDecimal slip = base.multiply(SLIPPAGE_FACTOR);
-            return (order.getSide() == OrderSide.BUY ? base.add(slip) : base.subtract(slip))
-                    .setScale(4, RoundingMode.HALF_UP);
-        }
-        return order.getLimitPrice() != null ? order.getLimitPrice() : quote.getLastPrice();
-    }
-
     private Instant computeSessionExpiry(String exchangeCode) {
         String code = exchangeCode.toUpperCase();
         if ("CRYPTO".equals(code)) {
@@ -675,5 +963,14 @@ public class ExecutionEngineService {
         e.setNewStatus(next);
         e.setMessage(msg);
         orderEventRepository.save(e);
+    }
+
+    private void recordExecutionEvent(UUID orderId, UUID fillId, String eventType, String payloadJson) {
+        ExecutionEvent e = new ExecutionEvent();
+        e.setOrderId(orderId);
+        e.setFillId(fillId);
+        e.setEventType(eventType);
+        e.setPayloadJson(payloadJson);
+        executionEventRepository.save(e);
     }
 }

@@ -104,3 +104,74 @@ export interface PortfolioSummary {
   overallReturnPct: number;
   holdingsCount: number;
 }
+
+export interface DepthLevel {
+  levelIndex: number;
+  price: number;
+  quantity: number;
+  remainingQuantity: number;
+  orderCount: number;
+}
+
+export interface MarketDepthResponse {
+  bookId: string;
+  symbol: string;
+  exchangeCode: string;
+  source: string;
+  liquidityTier: string;
+  scenarioCode: string;
+  snapshotSeq: number;
+  referencePrice: number;
+  bestBid: number;
+  bestAsk: number;
+  spread: number;
+  spreadBps: number;
+  bids: DepthLevel[];
+  asks: DepthLevel[];
+  snapshotTime: string;
+  disclaimer: string;
+}
+
+export interface OrderFillRecord {
+  fillId: string;
+  orderId: string;
+  tradeId?: string;
+  orderBookId?: string;
+  fillSeq: number;
+  quantity: number;
+  referencePrice: number;
+  executablePrice: number;
+  executionPrice: number;
+  liquidityFlag: string;
+  spreadBps: number;
+  slippageBps: number;
+  marketImpactBps: number;
+  chargesInr: number;
+  realizedPnlInr: number;
+  scenarioCode: string;
+  source: string;
+  executedAt: string;
+}
+
+export interface OrderExecutionSummary {
+  orderId: string;
+  orderNumber: string;
+  symbol: string;
+  exchangeCode: string;
+  side: string;
+  orderType: string;
+  status: string;
+  orderedQuantity: number;
+  filledQuantity: number;
+  remainingQuantity: number;
+  fillPct: number;
+  averageFillPrice?: number;
+  totalChargesInr: number;
+  totalRealizedPnlInr: number;
+  weightedSpreadBps: number;
+  weightedSlippageBps: number;
+  weightedImpactBps: number;
+  fillCount: number;
+  source: string;
+  rejectionReason?: string;
+}
