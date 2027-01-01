@@ -64,6 +64,8 @@ export function App() {
             <Route path="news" element={<NewsPage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="learning" element={<LearningPage />} />
+            <Route path="learning/track/:trackSlug" element={<LearningPage />} />
+            <Route path="learning/lesson/:lessonSlug" element={<LearningPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -12,6 +12,7 @@ import { CalendarPage } from '../pages/CalendarPage';
 import { WatchlistsPage } from '../pages/WatchlistsPage';
 import { OrdersPage } from '../pages/OrdersPage';
 import { LearningPage } from '../pages/LearningPage';
+import { SafeMarkdown } from '../components/learning/SafeMarkdown';
 import { DashboardPage } from '../pages/DashboardPage';
 import { TradingTerminalPage } from '../pages/TradingTerminalPage';
 import { RegisterPage } from '../pages/RegisterPage';
@@ -265,25 +266,79 @@ describe('Advanced Learning Modules', () => {
     await waitFor(() => expect(postCalls.some((b) => b.includes('US Tech'))).toBe(true));
   });
 
-  it('renders formatted Markdown in LearningPage without raw ## markers', async () => {
-    mockFetch(() => [
-      {
-        id: 'm1',
-        title: 'Basics',
-        category: 'FOUNDATIONS',
-        difficulty: 'BEGINNER',
-        durationMin: 10,
-        summary: 'Intro',
-        contentMd: '## Heading Text\n\n**Bold Word**\n\n- Bullet Item',
-      },
-    ]);
-
-    render(<LearningPage />);
-    const heading = await screen.findByRole('heading', { name: 'Heading Text' });
-    expect(heading).toBeInTheDocument();
+  it('renders formatted Markdown in SafeMarkdown without raw ## markers', () => {
+    render(<SafeMarkdown content={'## Heading Text\n\n**Bold Word**\n\n- Bullet Item\n- Nested **`0.05%`** rate\n- [Official Link](https://www.nseindia.in/)'} />);
+    expect(screen.getByRole('heading', { name: 'Heading Text' })).toBeInTheDocument();
     expect(screen.getByText('Bold Word').tagName).toBe('STRONG');
     expect(screen.getByText('Bullet Item')).toBeInTheDocument();
+    expect(screen.getByText('0.05%').tagName).toBe('CODE');
+    expect(screen.getByRole('link', { name: 'Official Link' })).toHaveAttribute('href', 'https://www.nseindia.in/');
     expect(screen.queryByText(/## Heading Text/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/`0\.05%`/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\*\*/)).not.toBeInTheDocument();
+  });
+
+  it('renders inline Markdown in SafeMarkdown for lesson introduction and riskWarnings', () => {
+    render(
+      <div>
+        <SafeMarkdown content="Effective **1 April 2026**, **STT** on futures is **`0.05%`**." />
+        <ul>
+          <li>
+            <SafeMarkdown content="**Effective Date: 2026-04-01.** Educational guide only." inline />
+          </li>
+        </ul>
+      </div>
+    );
+    expect(screen.getByText('1 April 2026').tagName).toBe('STRONG');
+    expect(screen.getByText('0.05%').tagName).toBe('CODE');
+    expect(screen.getByText('Effective Date: 2026-04-01.').tagName).toBe('STRONG');
+    expect(screen.queryByText(/\*\*/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/`/)).not.toBeInTheDocument();
+  });
+
+  it('loads Learning Academy tracks and filters by search query', async () => {
+    const user = userEvent.setup();
+    mockFetch((url) => {
+      if (url.includes('/learning/overview')) {
+        return {
+          totalTracks: 2, coreTracks: 1, specialTracks: 1, totalLessons: 8, totalQuestions: 16,
+          totalSources: 16, completedLessons: 1, overallProgressPct: 13, enrolledTracks: 1,
+          bookmarkedLessons: 0, passedQuizzes: 1, totalQuizAttempts: 1, streakDays: 1,
+          continueLearning: [], recentlyCompleted: [], recommendedTracks: [], achievements: [],
+          certificateDisclaimer: 'Educational only.',
+        };
+      }
+      if (url.includes('/learning/tracks')) {
+        return [
+          {
+            id: 't1', slug: 'personal-finance', trackNumber: 1, title: 'Personal Finance Foundations',
+            description: 'Budgeting and compounding.', trackType: 'CORE', difficulty: 'BEGINNER',
+            estimatedHours: 2.5, prerequisites: 'None', lessonCount: 6, questionCount: 12,
+            completedCount: 1, progressPct: 17, enrolled: true, examPassed: false, certificateEligible: false,
+          },
+          {
+            id: 't2', slug: 'indian-taxation-charges', trackNumber: 17, title: 'Special Topic B: Indian Taxation & Charges',
+            description: 'STCG, LTCG, and STT.', trackType: 'SPECIAL', difficulty: 'INTERMEDIATE',
+            estimatedHours: 2.0, prerequisites: 'Track 3', lessonCount: 2, questionCount: 4,
+            completedCount: 0, progressPct: 0, enrolled: false, examPassed: false, certificateEligible: false,
+          },
+        ];
+      }
+      return [];
+    });
+
+    render(
+      <MemoryRouter>
+        <LearningPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Personal Finance Foundations')).toBeInTheDocument();
+    expect(screen.getByText('Special Topic B: Indian Taxation & Charges')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Search learning tracks/i), 'Taxation');
+    expect(screen.getByText('Special Topic B: Indian Taxation & Charges')).toBeInTheDocument();
+    expect(screen.queryByText('Personal Finance Foundations')).not.toBeInTheDocument();
   });
 });
 
