@@ -6,7 +6,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "simulated_order_books")
+@Table(name = "simulated_order_books",
+        uniqueConstraints = @UniqueConstraint(name = "uq_sim_ob_inst_seq", columnNames = {"instrument_id", "snapshot_seq"}))
 public class SimulatedOrderBook {
 
     public static final String SOURCE_SIMULATED_DEPTH = "SIMULATED_DEPTH";

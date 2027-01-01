@@ -13,22 +13,32 @@ import com.tradex.instrument.entity.Instrument;
 import com.tradex.instrument.repository.InstrumentRepository;
 import com.tradex.market.entity.MarketQuote;
 import com.tradex.market.repository.MarketQuoteRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.zip.CRC32;
 
 /**
  * Deterministic 5-level synthetic Level 2 order book generator and reader.
+ * - M-1: Controlled deterministic replenishment (depleted books replenish only after
+ *        depth-replenish-seconds elapses or when referencePrice moves — never on every API call).
+ * - M-2: DB-enforced UNIQUE(instrument_id, snapshot_seq) with bounded retry on concurrent creation.
+ * - M-3: Strictly scenario-scoped active snapshot lookup and history filtering.
+ * - L-2: Uses explicit TransactionTemplate (REQUIRES_NEW) instead of @Transactional self-invocation.
  * Every snapshot is explicitly labeled source = "SIMULATED_DEPTH".
- * Never represents real NSE, BSE, NYSE, or Nasdaq exchange order-book depth.
  */
 @Service
 public class MarketDepthService {
@@ -36,6 +46,7 @@ public class MarketDepthService {
     public static final String SOURCE_SIMULATED_DEPTH = SimulatedOrderBook.SOURCE_SIMULATED_DEPTH;
     public static final int DEPTH_LEVELS = 5;
     public static final String DEFAULT_SCENARIO = "NORMAL";
+    private static final int MAX_SEQ_RETRIES = 3;
     private static final String DISCLAIMER = "Synthetic 5-level order book for paper-trading simulation only. Not real exchange market depth.";
 
     private static final Set<String> HIGH_LIQUIDITY_SYMBOLS = Set.of(
@@ -55,6 +66,8 @@ public class MarketDepthService {
     private final OrderBookLevelRepository levelRepository;
     private final ExecutionScenarioRepository scenarioRepository;
     private final MarketImpactModel impactModel;
+    private final TransactionTemplate requiresNewTx;
+    private final Duration replenishInterval;
 
     public MarketDepthService(
             InstrumentRepository instrumentRepository,
@@ -62,13 +75,18 @@ public class MarketDepthService {
             SimulatedOrderBookRepository orderBookRepository,
             OrderBookLevelRepository levelRepository,
             ExecutionScenarioRepository scenarioRepository,
-            MarketImpactModel impactModel) {
+            MarketImpactModel impactModel,
+            PlatformTransactionManager transactionManager,
+            @Value("${tradex.execution.depth-replenish-seconds:30}") long replenishSeconds) {
         this.instrumentRepository = instrumentRepository;
         this.quoteRepository = quoteRepository;
         this.orderBookRepository = orderBookRepository;
         this.levelRepository = levelRepository;
         this.scenarioRepository = scenarioRepository;
         this.impactModel = impactModel;
+        this.requiresNewTx = new TransactionTemplate(transactionManager);
+        this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.replenishInterval = Duration.ofSeconds(Math.max(1L, replenishSeconds));
     }
 
     public ExecutionScenario resolveScenario(String scenarioCode) {
@@ -77,9 +95,9 @@ public class MarketDepthService {
         if (found.isPresent()) {
             return found.get();
         }
-        // In test profiles (H2 without Flyway seed), lazily seed the standard 4 scenarios once.
+        // In test profiles (H2 without Flyway seed), lazily seed the standard 4 scenarios in an explicit tx.
         if (scenarioRepository.count() == 0) {
-            seedDefaultScenarios();
+            seedDefaultScenariosInTx();
             return scenarioRepository.findByCodeIgnoreCase(code)
                     .orElseThrow(() -> new TradeXException("Unknown execution scenario: " + code, HttpStatus.BAD_REQUEST, "INVALID_SCENARIO"));
         }
@@ -89,26 +107,27 @@ public class MarketDepthService {
     public List<ExecutionScenario> listActiveScenarios() {
         List<ExecutionScenario> list = scenarioRepository.findByActiveTrueOrderByCodeAsc();
         if (list.isEmpty()) {
-            seedDefaultScenarios();
+            seedDefaultScenariosInTx();
             list = scenarioRepository.findByActiveTrueOrderByCodeAsc();
         }
         return list;
     }
 
-    @Transactional
-    protected void seedDefaultScenarios() {
-        if (scenarioRepository.count() > 0) return;
-        List<ExecutionScenario> defaults = List.of(
-                buildScenario("NORMAL", "Normal Liquidity", "Standard synthetic 5-level depth with moderate bid-ask spread and square-root market impact.",
-                        "1.0000", "0.000500", "1.0000", "1.0000", "150.0000"),
-                buildScenario("VOLATILE", "High Volatility", "Wider synthetic spreads and elevated volatility multiplier for stress-testing orders.",
-                        "2.2500", "0.001200", "0.7000", "2.0000", "300.0000"),
-                buildScenario("THIN_LIQUIDITY", "Thin Liquidity", "Shallow synthetic book depth to demonstrate partial fills and market-order liquidity exhaustion.",
-                        "3.0000", "0.001800", "0.2500", "1.5000", "400.0000"),
-                buildScenario("ZERO_SLIPPAGE", "Educational Zero-Slippage", "Zero impact adjustment for baseline educational comparisons; spread still shown transparently.",
-                        "0.5000", "0.000000", "2.0000", "0.0000", "0.0000")
-        );
-        scenarioRepository.saveAll(defaults);
+    private void seedDefaultScenariosInTx() {
+        requiresNewTx.executeWithoutResult(status -> {
+            if (scenarioRepository.count() > 0) return;
+            List<ExecutionScenario> defaults = List.of(
+                    buildScenario("NORMAL", "Normal Liquidity", "Standard synthetic 5-level depth with moderate bid-ask spread and square-root market impact.",
+                            "1.0000", "0.000500", "1.0000", "1.0000", "150.0000"),
+                    buildScenario("VOLATILE", "High Volatility", "Wider synthetic spreads and elevated volatility multiplier for stress-testing orders.",
+                            "2.2500", "0.001200", "0.7000", "2.0000", "300.0000"),
+                    buildScenario("THIN_LIQUIDITY", "Thin Liquidity", "Shallow synthetic book depth to demonstrate partial fills and market-order liquidity exhaustion.",
+                            "3.0000", "0.001800", "0.2500", "1.5000", "400.0000"),
+                    buildScenario("ZERO_SLIPPAGE", "Educational Zero-Slippage", "Zero impact adjustment for baseline educational comparisons; spread still shown transparently.",
+                            "0.5000", "0.000000", "2.0000", "0.0000", "0.0000")
+            );
+            scenarioRepository.saveAllAndFlush(defaults);
+        });
     }
 
     private ExecutionScenario buildScenario(String code, String name, String desc,
@@ -130,13 +149,25 @@ public class MarketDepthService {
     @Transactional
     public SimulatedOrderBook getOrCreateActiveBook(Instrument instrument, MarketQuote quote, String scenarioCode) {
         ExecutionScenario scenario = resolveScenario(scenarioCode);
-        Optional<SimulatedOrderBook> existingOpt = orderBookRepository.findFirstByInstrumentIdOrderBySnapshotSeqDesc(instrument.getId());
+        BigDecimal ref = quote.getLastPrice().setScale(6, RoundingMode.HALF_UP);
+
+        // M-3: Strictly scope lookup to (instrumentId, scenarioCode)
+        Optional<SimulatedOrderBook> existingOpt = orderBookRepository
+                .findFirstByInstrumentIdAndScenarioCodeIgnoreCaseOrderBySnapshotSeqDesc(instrument.getId(), scenario.getCode());
+
         if (existingOpt.isPresent()) {
             SimulatedOrderBook existing = existingOpt.get();
-            BigDecimal ref = quote.getLastPrice().setScale(6, RoundingMode.HALF_UP);
-            if (existing.getScenarioCode().equalsIgnoreCase(scenario.getCode())
-                    && existing.getReferencePrice().compareTo(ref) == 0) {
-                return existing;
+            if (existing.getReferencePrice().compareTo(ref) == 0) {
+                // M-1: Preserve consumed liquidity during cooldown; replenish ONLY if fully depleted AND interval elapsed
+                if (isFullyDepleted(existing.getId())) {
+                    Instant nextReplenishAt = existing.getSnapshotTime().plus(replenishInterval);
+                    if (Instant.now().isBefore(nextReplenishAt)) {
+                        return existing;
+                    }
+                    // Interval elapsed on depleted book -> fall through to generate deterministic replenished snapshot
+                } else {
+                    return existing;
+                }
             }
         }
         return generateSnapshot(instrument, quote, scenario);
@@ -144,6 +175,19 @@ public class MarketDepthService {
 
     @Transactional
     public SimulatedOrderBook generateSnapshot(Instrument instrument, MarketQuote quote, ExecutionScenario scenario) {
+        for (int attempt = 1; attempt <= MAX_SEQ_RETRIES; attempt++) {
+            try {
+                return createSnapshotOnce(instrument, quote, scenario);
+            } catch (DataIntegrityViolationException ex) {
+                if (attempt == MAX_SEQ_RETRIES) {
+                    throw ex;
+                }
+            }
+        }
+        throw new TradeXException("Unable to allocate unique order book snapshot sequence", HttpStatus.CONFLICT, "SNAPSHOT_SEQ_CONFLICT");
+    }
+
+    private SimulatedOrderBook createSnapshotOnce(Instrument instrument, MarketQuote quote, ExecutionScenario scenario) {
         String tier = classifyLiquidityTier(instrument);
         BigDecimal refPrice = quote.getLastPrice().setScale(6, RoundingMode.HALF_UP);
         BigDecimal tick = (instrument.getTickSize() != null && instrument.getTickSize().compareTo(BigDecimal.ZERO) > 0)
@@ -194,7 +238,7 @@ public class MarketDepthService {
         book.setScenarioCode(scenario.getCode());
         book.setSource(SOURCE_SIMULATED_DEPTH);
         book.setSnapshotTime(Instant.now());
-        book = orderBookRepository.save(book);
+        book = orderBookRepository.saveAndFlush(book);
 
         BigDecimal baseQty = baseLevelQuantity(instrument, tier).multiply(scenario.getDepthQtyMultiplier());
         List<OrderBookLevel> levels = new ArrayList<>(DEPTH_LEVELS * 2);
@@ -230,6 +274,20 @@ public class MarketDepthService {
         return book;
     }
 
+    private boolean isFullyDepleted(UUID bookId) {
+        List<OrderBookLevel> levels = levelRepository.findByOrderBookIdOrderBySideAscLevelIndexAsc(bookId);
+        if (levels.isEmpty()) return true;
+        boolean askEmpty = true;
+        boolean bidEmpty = true;
+        for (OrderBookLevel l : levels) {
+            if (l.getRemainingQuantity().compareTo(BigDecimal.ZERO) > 0) {
+                if ("ASK".equals(l.getSide())) askEmpty = false;
+                if ("BID".equals(l.getSide())) bidEmpty = false;
+            }
+        }
+        return askEmpty || bidEmpty;
+    }
+
     @Transactional
     public MarketDepthResponse getDepth(String symbol, String exchange, String scenarioCode) {
         Instrument inst = (exchange != null && !exchange.isBlank()
@@ -246,11 +304,24 @@ public class MarketDepthService {
 
     @Transactional(readOnly = true)
     public List<MarketDepthResponse> getDepthHistory(String symbol, String exchange, int limit) {
+        return getDepthHistory(symbol, exchange, null, limit);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MarketDepthResponse> getDepthHistory(String symbol, String exchange, String scenarioCode, int limit) {
         int safeLimit = Math.max(1, Math.min(limit, 50));
         String ex = (exchange != null && !exchange.isBlank()) ? exchange : resolveExchange(symbol);
-        List<SimulatedOrderBook> books = orderBookRepository
-                .findBySymbolIgnoreCaseAndExchangeCodeIgnoreCaseOrderBySnapshotSeqDesc(
-                        symbol, ex, PageRequest.of(0, safeLimit));
+        List<SimulatedOrderBook> books;
+        if (scenarioCode != null && !scenarioCode.isBlank()) {
+            ExecutionScenario scenario = resolveScenario(scenarioCode);
+            books = orderBookRepository
+                    .findBySymbolIgnoreCaseAndExchangeCodeIgnoreCaseAndScenarioCodeIgnoreCaseOrderBySnapshotSeqDesc(
+                            symbol, ex, scenario.getCode(), PageRequest.of(0, safeLimit));
+        } else {
+            books = orderBookRepository
+                    .findBySymbolIgnoreCaseAndExchangeCodeIgnoreCaseOrderBySnapshotSeqDesc(
+                            symbol, ex, PageRequest.of(0, safeLimit));
+        }
         return books.stream().map(this::toResponse).toList();
     }
 
@@ -310,7 +381,6 @@ public class MarketDepthService {
     }
 
     private BigDecimal scaleDeterministicQty(Instrument instrument, BigDecimal baseQty, int levelIndex, Random rng) {
-        // Deeper levels have slightly higher resting liquidity (1.0x, 1.3x, 1.6x, ...)
         double depthFactor = 1.0 + (levelIndex - 1) * 0.30;
         double jitter = 0.85 + rng.nextDouble() * 0.30;
         BigDecimal raw = baseQty.multiply(BigDecimal.valueOf(depthFactor * jitter));

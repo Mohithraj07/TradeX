@@ -72,6 +72,7 @@ tradex:
   execution:
     enforce-market-session: ${TRADEX_EXECUTION_ENFORCE_MARKET_SESSION:false}
     default-scenario: ${TRADEX_EXECUTION_DEFAULT_SCENARIO:NORMAL}
+    depth-replenish-seconds: ${TRADEX_EXECUTION_DEPTH_REPLENISH_SECONDS:30}
   cache:
     redis-enabled: ${REDIS_ENABLED:false}
   providers:

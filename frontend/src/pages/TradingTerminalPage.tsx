@@ -49,6 +49,14 @@ export const TradingTerminalPage: React.FC = () => {
     apiRequest<PortfolioSummary>('/portfolio').then(setSummary).catch(() => {});
     apiRequest<OrderRecord[]>('/orders').then(setOrders).catch(() => {});
     apiRequest<HoldingRecord[]>('/portfolio/holdings').then(setHoldings).catch(() => {});
+    if (selected) {
+      apiRequest<InstrumentView[]>('/instruments').then((list) => {
+        const tradable = list.filter((i) => !i.isIndex);
+        setInstruments(tradable);
+        const updated = tradable.find((i) => i.id === selected.id);
+        if (updated) setSelected(updated);
+      }).catch(() => {});
+    }
   };
 
   useEffect(() => {

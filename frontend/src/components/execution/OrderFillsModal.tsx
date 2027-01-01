@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { X, AlertCircle, RotateCw } from 'lucide-react';
 import { apiRequest } from '../../services/api';
 import type { OrderExecutionSummary, OrderFillRecord } from '../../types';
 import { formatINR, formatPrice } from '../../utils/format';
@@ -14,27 +14,33 @@ export const OrderFillsModal: React.FC<OrderFillsModalProps> = ({ orderId, curre
   const [summary, setSummary] = useState<OrderExecutionSummary | null>(null);
   const [fills, setFills] = useState<OrderFillRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadFills = useCallback(() => {
     if (!orderId) return;
-    let active = true;
     setLoading(true);
+    setError(null);
+    setSummary(null);
+    setFills([]);
     Promise.all([
       apiRequest<OrderExecutionSummary>(`/orders/${orderId}/execution-summary`),
       apiRequest<OrderFillRecord[]>(`/orders/${orderId}/fills`),
     ])
       .then(([s, f]) => {
-        if (active) {
-          setSummary(s);
-          setFills(f);
-        }
+        setSummary(s);
+        setFills(f);
       })
-      .catch(() => {})
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Unable to load execution details.');
+      })
       .finally(() => {
-        if (active) setLoading(false);
+        setLoading(false);
       });
-    return () => { active = false; };
   }, [orderId]);
+
+  useEffect(() => {
+    loadFills();
+  }, [loadFills]);
 
   if (!orderId) return null;
 
@@ -72,7 +78,27 @@ export const OrderFillsModal: React.FC<OrderFillsModalProps> = ({ orderId, curre
 
         {loading && <div className="py-6 text-center text-xs text-slate-400">Loading fill history...</div>}
 
-        {summary && !loading && (
+        {!loading && error && (
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-rose-300"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={loadFills}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-medium"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+              Retry
+            </button>
+          </div>
+        )}
+
+        {summary && !loading && !error && (
           <>
             <div className="space-y-1.5">
               <div className="flex justify-between text-[11px]">

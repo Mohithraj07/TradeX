@@ -128,8 +128,9 @@ public class MarketController {
     public ApiResponse<List<MarketDepthResponse>> depthHistory(
             @PathVariable String symbol,
             @RequestParam(required = false) String exchange,
+            @RequestParam(required = false) String scenario,
             @RequestParam(defaultValue = "10") int limit) {
-        return ApiResponse.ok(marketDepthService.getDepthHistory(symbol, exchange, limit));
+        return ApiResponse.ok(marketDepthService.getDepthHistory(symbol, exchange, scenario, limit));
     }
 
     @GetMapping("/execution/scenarios")

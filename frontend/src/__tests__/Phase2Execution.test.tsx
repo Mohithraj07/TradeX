@@ -121,4 +121,45 @@ describe('Phase 2 Execution Components', () => {
     fireEvent.click(screen.getByLabelText('Close execution details'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('shows inline error alert and retries cleanly when OrderFillsModal API fails (L-3)', async () => {
+    let shouldFail = true;
+    mockedApi.mockImplementation((path: string) => {
+      if (shouldFail) {
+        return Promise.reject(new Error('Network error loading fills'));
+      }
+      if (path.endsWith('/execution-summary')) {
+        return Promise.resolve({
+          orderId: 'ord-err', orderNumber: 'ORD-RETRY1', symbol: 'TCS', exchangeCode: 'NSE',
+          side: 'BUY', orderType: 'MARKET', status: 'FILLED',
+          orderedQuantity: 5, filledQuantity: 5, remainingQuantity: 0, fillPct: 100,
+          averageFillPrice: 4100, totalChargesInr: 12.5, totalRealizedPnlInr: 0,
+          weightedSpreadBps: 4.0, weightedSlippageBps: 5.0, weightedImpactBps: 2.0,
+          fillCount: 1, source: 'SIMULATED_DEPTH',
+        });
+      }
+      return Promise.resolve([
+        {
+          fillId: 'fr1', orderId: 'ord-err', fillSeq: 1, quantity: 5,
+          referencePrice: 4099, executablePrice: 4099.5, executionPrice: 4100,
+          liquidityFlag: 'TAKER', spreadBps: 4.0, slippageBps: 5.0, marketImpactBps: 2.0,
+          chargesInr: 12.5, realizedPnlInr: 0, scenarioCode: 'NORMAL', source: 'SIMULATED_DEPTH',
+          executedAt: new Date().toISOString(),
+        },
+      ]);
+    });
+
+    render(<OrderFillsModal orderId="ord-err" currency="INR" onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Network error loading fills');
+    });
+    expect(screen.queryByText(/No fills recorded/i)).not.toBeInTheDocument();
+
+    shouldFail = false;
+    fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/ORD-RETRY1/)).toBeInTheDocument();
+    });
+  });
 });

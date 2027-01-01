@@ -10,7 +10,9 @@ import java.util.UUID;
 
 public interface SimulatedOrderBookRepository extends JpaRepository<SimulatedOrderBook, UUID> {
     Optional<SimulatedOrderBook> findFirstByInstrumentIdOrderBySnapshotSeqDesc(UUID instrumentId);
-    Optional<SimulatedOrderBook> findFirstBySymbolIgnoreCaseAndExchangeCodeIgnoreCaseOrderBySnapshotSeqDesc(String symbol, String exchangeCode);
+    Optional<SimulatedOrderBook> findFirstByInstrumentIdAndScenarioCodeIgnoreCaseOrderBySnapshotSeqDesc(UUID instrumentId, String scenarioCode);
     List<SimulatedOrderBook> findBySymbolIgnoreCaseAndExchangeCodeIgnoreCaseOrderBySnapshotSeqDesc(String symbol, String exchangeCode, Pageable pageable);
+    List<SimulatedOrderBook> findBySymbolIgnoreCaseAndExchangeCodeIgnoreCaseAndScenarioCodeIgnoreCaseOrderBySnapshotSeqDesc(
+            String symbol, String exchangeCode, String scenarioCode, Pageable pageable);
     long countByInstrumentId(UUID instrumentId);
 }
