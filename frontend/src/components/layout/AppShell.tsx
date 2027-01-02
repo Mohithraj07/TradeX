@@ -23,6 +23,8 @@ import {
   ShieldCheck,
   Menu,
   X,
+  Bell,
+  ShieldAlert,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { apiRequest } from '../../services/api';
@@ -43,9 +45,12 @@ const NAV_ITEMS = [
   { to: '/orders', label: 'Orders', icon: ClipboardList },
   { to: '/holdings', label: 'Holdings', icon: Briefcase },
   { to: '/watchlists', label: 'Watchlists', icon: Bookmark },
+  { to: '/alerts', label: 'Price Alerts', icon: Bell },
+  { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/heatmap', label: 'Market Heatmap', icon: Grid },
   { to: '/simulation', label: 'Replay Simulator', icon: History },
   { to: '/risk-calculator', label: 'Risk Calculator', icon: Calculator },
+  { to: '/risk-analytics', label: 'Risk Analytics', icon: ShieldAlert },
   { to: '/coach', label: 'Performance Coach', icon: Sparkles },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/journal', label: 'Trading Journal', icon: BookOpen },
@@ -59,6 +64,7 @@ export const AppShell: React.FC = () => {
   const { user, clearAuth, theme, toggleTheme } = useAuthStore();
   const navigate = useNavigate();
   const [indices, setIndices] = useState<IndexQuote[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -68,9 +74,16 @@ export const AppShell: React.FC = () => {
         .then((data) => { if (active) setIndices(data); })
         .catch(() => {});
     };
+    const loadUnread = () => {
+      apiRequest<{ unreadCount: number }>('/notifications/unread-count')
+        .then((res) => { if (active) setUnreadCount(res.unreadCount ?? 0); })
+        .catch(() => {});
+    };
     load();
+    loadUnread();
     const id = setInterval(load, 8000);
-    return () => { active = false; clearInterval(id); };
+    const notifId = setInterval(loadUnread, 30000);
+    return () => { active = false; clearInterval(id); clearInterval(notifId); };
   }, []);
 
   const handleLogout = async () => {
@@ -200,6 +213,18 @@ export const AppShell: React.FC = () => {
             })}
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <NavLink
+              to="/notifications"
+              aria-label={`Notifications (${unreadCount} unread)`}
+              className="relative p-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300"
+            >
+              <Bell className="w-4 h-4" aria-hidden="true" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-bold flex items-center justify-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </NavLink>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold border border-amber-500/35 bg-amber-500/10 text-amber-300">
               PAPER TRADING ONLY
             </span>

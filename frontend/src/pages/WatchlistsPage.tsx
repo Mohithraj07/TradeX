@@ -1,14 +1,31 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, ArrowUp, ArrowDown, Bell } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../services/api';
-import { formatPct, formatPrice } from '../utils/format';
+import { formatPct, formatPrice, freshnessBadgeClass } from '../utils/format';
+
+interface WatchlistItemView {
+  id: string;
+  symbol: string;
+  displayName: string;
+  exchangeCode: string;
+  currency: string;
+  lastPrice: number;
+  changePercent: number;
+  freshness: string;
+  activeAlertCount: number;
+}
 
 interface WatchlistView {
   id: string;
   name: string;
   description?: string;
-  items: { id: string; symbol: string; displayName: string; exchangeCode: string; currency: string; lastPrice: number; changePercent: number }[];
+  items: WatchlistItemView[];
+  intelligence?: {
+    avgChangePercent?: number;
+    bestPerformer?: { symbol: string; exchangeCode: string; changePercent: number };
+    worstPerformer?: { symbol: string; exchangeCode: string; changePercent: number };
+  };
 }
 
 export const WatchlistsPage: React.FC = () => {
@@ -36,6 +53,23 @@ export const WatchlistsPage: React.FC = () => {
     load();
   };
 
+  const removeItem = async (watchlistId: string, itemId: string) => {
+    await apiRequest(`/watchlists/${watchlistId}/items/${itemId}`, { method: 'DELETE' });
+    load();
+  };
+
+  const moveItem = async (w: WatchlistView, index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= w.items.length) return;
+    const ids = w.items.map((it) => it.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    await apiRequest(`/watchlists/${w.id}/items/reorder`, {
+      method: 'POST',
+      body: JSON.stringify({ itemIds: ids }),
+    });
+    load();
+  };
+
   const removeList = async (id: string) => {
     await apiRequest(`/watchlists/${id}`, { method: 'DELETE' });
     load();
@@ -45,8 +79,8 @@ export const WatchlistsPage: React.FC = () => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Custom Watchlists</h1>
-          <p className="text-xs text-slate-400">Private watchlists isolated to your TradeX account</p>
+          <h1 className="text-lg font-semibold">Custom Watchlists &amp; Intelligence</h1>
+          <p className="text-xs text-slate-400">Private watchlists with deterministic reordering, provenance badges, and alert counts</p>
         </div>
         <form onSubmit={create} className="flex gap-2">
           <label htmlFor="watchlist-new-name" className="sr-only">New watchlist name</label>
@@ -62,7 +96,15 @@ export const WatchlistsPage: React.FC = () => {
         {lists.map((w) => (
           <div key={w.id} className="rounded-lg border border-slate-800 bg-slate-900/50 p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-100">{w.name}</h2>
+              <div>
+                <h2 className="text-sm font-semibold text-slate-100">{w.name}</h2>
+                {w.intelligence?.avgChangePercent != null && (
+                  <div className="text-[10px] text-slate-400">
+                    Avg change: <span className={Number(w.intelligence.avgChangePercent) >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{formatPct(w.intelligence.avgChangePercent)}</span>
+                    {w.intelligence.bestPerformer && ` · Best: ${w.intelligence.bestPerformer.symbol} (${formatPct(w.intelligence.bestPerformer.changePercent)})`}
+                  </div>
+                )}
+              </div>
               <button onClick={() => removeList(w.id)} aria-label={`Delete watchlist ${w.name}`} className="text-rose-400 hover:text-rose-300"><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
             </div>
             <div className="flex gap-2">
@@ -81,12 +123,26 @@ export const WatchlistsPage: React.FC = () => {
               <button onClick={() => addItem(w.id)} className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">Add</button>
             </div>
             <div className="divide-y divide-slate-800/70">
-              {w.items.map((it) => (
-                <Link key={it.id} to={`/trading?symbol=${it.symbol}&exchange=${it.exchangeCode}`}
-                  className="flex items-center justify-between py-2 hover:bg-slate-800/40 px-1 rounded text-xs">
-                  <span><strong className="text-slate-200">{it.symbol}</strong> <span className="text-[10px] text-slate-500">{it.exchangeCode}</span></span>
-                  <span className="tabular-nums">{formatPrice(it.lastPrice, it.currency)} <span className={Number(it.changePercent) >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{formatPct(it.changePercent)}</span></span>
-                </Link>
+              {w.items.map((it, idx) => (
+                <div key={it.id} className="flex items-center justify-between py-2 gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex flex-col">
+                      <button type="button" onClick={() => moveItem(w, idx, -1)} disabled={idx === 0} aria-label={`Move ${it.symbol} up`} className="text-slate-500 hover:text-slate-200 disabled:opacity-30"><ArrowUp className="w-3 h-3" /></button>
+                      <button type="button" onClick={() => moveItem(w, idx, 1)} disabled={idx === w.items.length - 1} aria-label={`Move ${it.symbol} down`} className="text-slate-500 hover:text-slate-200 disabled:opacity-30"><ArrowDown className="w-3 h-3" /></button>
+                    </div>
+                    <Link to={`/markets/${it.exchangeCode}/${it.symbol}`} className="truncate hover:underline">
+                      <strong className="text-slate-200">{it.symbol}</strong> <span className="text-[10px] text-slate-500">{it.exchangeCode}</span>
+                    </Link>
+                    <span className={`px-1 py-0.5 rounded border text-[9px] font-semibold ${freshnessBadgeClass(it.freshness)}`}>{it.freshness}</span>
+                    {it.activeAlertCount > 0 && (
+                      <span className="inline-flex items-center gap-0.5 text-[9px] text-amber-300"><Bell className="w-2.5 h-2.5" />{it.activeAlertCount}</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="tabular-nums">{formatPrice(it.lastPrice, it.currency)} <span className={Number(it.changePercent) >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{formatPct(it.changePercent)}</span></span>
+                    <button type="button" onClick={() => removeItem(w.id, it.id)} aria-label={`Remove ${it.symbol}`} className="text-rose-400/80 hover:text-rose-300"><Trash2 className="w-3 h-3" /></button>
+                  </div>
+                </div>
               ))}
               {w.items.length === 0 && <div className="text-xs text-slate-500 py-3">No instruments added yet.</div>}
             </div>

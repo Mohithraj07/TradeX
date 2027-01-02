@@ -15,6 +15,15 @@ public class JournalEntry {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
+    @Column(name = "trade_id")
+    private UUID tradeId;
+
+    @Column(name = "order_id")
+    private UUID orderId;
+
+    @Column(name = "entry_type", nullable = false, length = 32)
+    private String entryType = "TRADE_REVIEW";
+
     @Column(length = 32)
     private String symbol;
 
@@ -23,6 +32,9 @@ public class JournalEntry {
 
     @Column(length = 80)
     private String strategy;
+
+    @Column(name = "setup_description", columnDefinition = "TEXT")
+    private String setupDescription;
 
     @Column(name = "entry_reason", columnDefinition = "TEXT")
     private String entryReason;
@@ -41,6 +53,18 @@ public class JournalEntry {
 
     @Column(columnDefinition = "TEXT")
     private String mistakes;
+
+    @Column(name = "mistake_tags", length = 255)
+    private String mistakeTags;
+
+    @Column(name = "emotion_tags", length = 120)
+    private String emotionTags;
+
+    @Column(name = "rating")
+    private Integer rating;
+
+    @Column(name = "review_status", nullable = false, length = 24)
+    private String reviewStatus = "OPEN";
 
     @Column(name = "lessons_learned", columnDefinition = "TEXT")
     private String lessonsLearned;
@@ -74,12 +98,20 @@ public class JournalEntry {
     public void setId(UUID id) { this.id = id; }
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
+    public UUID getTradeId() { return tradeId; }
+    public void setTradeId(UUID tradeId) { this.tradeId = tradeId; }
+    public UUID getOrderId() { return orderId; }
+    public void setOrderId(UUID orderId) { this.orderId = orderId; }
+    public String getEntryType() { return entryType; }
+    public void setEntryType(String entryType) { this.entryType = entryType; }
     public String getSymbol() { return symbol; }
     public void setSymbol(String symbol) { this.symbol = symbol; }
     public String getExchangeCode() { return exchangeCode; }
     public void setExchangeCode(String exchangeCode) { this.exchangeCode = exchangeCode; }
     public String getStrategy() { return strategy; }
     public void setStrategy(String strategy) { this.strategy = strategy; }
+    public String getSetupDescription() { return setupDescription; }
+    public void setSetupDescription(String setupDescription) { this.setupDescription = setupDescription; }
     public String getEntryReason() { return entryReason; }
     public void setEntryReason(String entryReason) { this.entryReason = entryReason; }
     public String getExitReason() { return exitReason; }
@@ -92,6 +124,14 @@ public class JournalEntry {
     public void setActualPnlInr(BigDecimal actualPnlInr) { this.actualPnlInr = actualPnlInr; }
     public String getMistakes() { return mistakes; }
     public void setMistakes(String mistakes) { this.mistakes = mistakes; }
+    public String getMistakeTags() { return mistakeTags; }
+    public void setMistakeTags(String mistakeTags) { this.mistakeTags = mistakeTags; }
+    public String getEmotionTags() { return emotionTags; }
+    public void setEmotionTags(String emotionTags) { this.emotionTags = emotionTags; }
+    public Integer getRating() { return rating; }
+    public void setRating(Integer rating) { this.rating = rating; }
+    public String getReviewStatus() { return reviewStatus; }
+    public void setReviewStatus(String reviewStatus) { this.reviewStatus = reviewStatus; }
     public String getLessonsLearned() { return lessonsLearned; }
     public void setLessonsLearned(String lessonsLearned) { this.lessonsLearned = lessonsLearned; }
     public String getNotes() { return notes; }

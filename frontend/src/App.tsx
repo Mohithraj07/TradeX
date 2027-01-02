@@ -12,6 +12,9 @@ import { TradingTerminalPage } from './pages/TradingTerminalPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { HoldingsPage } from './pages/HoldingsPage';
 import { WatchlistsPage } from './pages/WatchlistsPage';
+import { RiskAnalyticsPage } from './pages/RiskAnalyticsPage';
+import { AlertsPage } from './pages/AlertsPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { HeatmapPage } from './pages/HeatmapPage';
 import { SimulationPage } from './pages/SimulationPage';
 import { RiskCalculatorPage } from './pages/RiskCalculatorPage';
@@ -57,6 +60,9 @@ export function App() {
             <Route path="orders" element={<OrdersPage />} />
             <Route path="holdings" element={<HoldingsPage />} />
             <Route path="watchlists" element={<WatchlistsPage />} />
+            <Route path="risk-analytics" element={<RiskAnalyticsPage />} />
+            <Route path="alerts" element={<AlertsPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="heatmap" element={<HeatmapPage />} />
             <Route path="simulation" element={<SimulationPage />} />
             <Route path="risk-calculator" element={<RiskCalculatorPage />} />
