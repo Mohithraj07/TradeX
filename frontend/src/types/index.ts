@@ -175,3 +175,19 @@ export interface OrderExecutionSummary {
   source: string;
   rejectionReason?: string;
 }
+
+export interface MarketDataProviderDto {
+  code: string;
+  displayName: string;
+  category: string;
+  assetClasses: string[];
+  supportedExchanges: string[];
+  dataClassification: 'LIVE' | 'DELAYED' | 'HISTORICAL' | 'SIMULATED' | string;
+  enabled: boolean;
+  healthStatus: 'HEALTHY' | 'DEGRADED' | 'UNAVAILABLE' | 'DISABLED' | 'UNKNOWN' | string;
+  consecutiveFailures: number;
+  lastSuccessAt?: string;
+  lastFailureAt?: string;
+  statusMessage?: string;
+  rateLimitNote?: string;
+}

@@ -1,5 +1,6 @@
 package com.tradex.market.controller;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.tradex.chart.service.TechnicalIndicatorService;
 import com.tradex.common.exception.TradeXException;
 import com.tradex.common.response.ApiResponse;
@@ -8,10 +9,13 @@ import com.tradex.execution.entity.ExecutionScenario;
 import com.tradex.execution.service.MarketDepthService;
 import com.tradex.instrument.entity.Instrument;
 import com.tradex.instrument.repository.InstrumentRepository;
+import com.tradex.market.dto.MarketDataProviderDto;
 import com.tradex.market.entity.MarketQuote;
 import com.tradex.market.entity.OhlcvCandle;
 import com.tradex.market.repository.MarketQuoteRepository;
 import com.tradex.market.repository.OhlcvCandleRepository;
+import com.tradex.market.service.MarketDataCacheService;
+import com.tradex.market.service.MarketDataProviderRegistry;
 import com.tradex.market.service.MarketSessionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -28,6 +32,8 @@ public class MarketController {
     private final OhlcvCandleRepository candleRepository;
     private final TechnicalIndicatorService indicatorService;
     private final MarketDepthService marketDepthService;
+    private final MarketDataProviderRegistry providerRegistry;
+    private final MarketDataCacheService cacheService;
 
     public MarketController(
             MarketSessionService sessionService,
@@ -35,13 +41,17 @@ public class MarketController {
             MarketQuoteRepository quoteRepository,
             OhlcvCandleRepository candleRepository,
             TechnicalIndicatorService indicatorService,
-            MarketDepthService marketDepthService) {
+            MarketDepthService marketDepthService,
+            MarketDataProviderRegistry providerRegistry,
+            MarketDataCacheService cacheService) {
         this.sessionService = sessionService;
         this.instrumentRepository = instrumentRepository;
         this.quoteRepository = quoteRepository;
         this.candleRepository = candleRepository;
         this.indicatorService = indicatorService;
         this.marketDepthService = marketDepthService;
+        this.providerRegistry = providerRegistry;
+        this.cacheService = cacheService;
     }
 
     @GetMapping("/markets")
@@ -62,6 +72,18 @@ public class MarketController {
     @GetMapping("/markets/status")
     public ApiResponse<Map<String, MarketSessionService.MarketSessionStatus>> marketStatus() {
         return ApiResponse.ok(sessionService.getAllStatuses());
+    }
+
+    @GetMapping("/markets/providers")
+    public ApiResponse<List<MarketDataProviderDto>> providers() {
+        String key = cacheService.namespaceKey("providers", "all", "catalog");
+        List<MarketDataProviderDto> list = cacheService.getOrLoad(
+                key,
+                new TypeReference<List<MarketDataProviderDto>>() {},
+                cacheService.getProviderTtl(),
+                providerRegistry::listProviderCatalog
+        );
+        return ApiResponse.ok(list);
     }
 
     @GetMapping("/markets/indices")

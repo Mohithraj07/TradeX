@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import type { InstrumentView } from '../types';
 import { formatPct, formatPrice, freshnessBadgeClass } from '../utils/format';
+import { MarketProvidersPanel } from '../components/market/MarketProvidersPanel';
 
 export const MarketsPage: React.FC = () => {
   const [items, setItems] = useState<InstrumentView[]>([]);
@@ -87,6 +88,7 @@ export const MarketsPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+      <MarketProvidersPanel />
     </div>
   );
 };

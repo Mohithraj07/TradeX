@@ -75,6 +75,11 @@ tradex:
     depth-replenish-seconds: ${TRADEX_EXECUTION_DEPTH_REPLENISH_SECONDS:30}
   cache:
     redis-enabled: ${REDIS_ENABLED:false}
+    ttl:
+      quote-seconds: ${TRADEX_CACHE_QUOTE_TTL_SECONDS:10}
+      index-seconds: ${TRADEX_CACHE_INDEX_TTL_SECONDS:60}
+      candle-seconds: ${TRADEX_CACHE_CANDLE_TTL_SECONDS:300}
+      provider-seconds: ${TRADEX_CACHE_PROVIDER_TTL_SECONDS:15}
   providers:
     crypto:
       enabled: ${TRADEX_PROVIDER_CRYPTO_ENABLED:true}

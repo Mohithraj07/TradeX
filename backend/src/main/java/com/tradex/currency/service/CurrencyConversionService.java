@@ -4,6 +4,8 @@ import com.tradex.currency.entity.FxRate;
 import com.tradex.currency.repository.FxRateRepository;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -18,18 +20,33 @@ import java.util.Map;
 public class CurrencyConversionService {
 
     private final FxRateRepository fxRateRepository;
+    private final com.tradex.market.service.ProviderHealthService providerHealthService;
     private final boolean fxEnabled;
     private final String fxBaseUrl;
     private final RestClient restClient;
 
     public CurrencyConversionService(
             FxRateRepository fxRateRepository,
+            com.tradex.market.service.ProviderHealthService providerHealthService,
             @Value("${tradex.providers.fx.enabled:true}") boolean fxEnabled,
             @Value("${tradex.providers.fx.base-url:https://api.frankfurter.dev/v1}") String fxBaseUrl) {
         this.fxRateRepository = fxRateRepository;
+        this.providerHealthService = providerHealthService;
         this.fxEnabled = fxEnabled;
         this.fxBaseUrl = fxBaseUrl;
         this.restClient = RestClient.create();
+    }
+
+    /**
+     * P1-L-3: Initialize provider enabled state after application startup instead of inside constructor.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void initializeProviderState() {
+        try {
+            providerHealthService.setEnabled("FRANKFURTER_ECB", fxEnabled);
+        } catch (Exception ignored) {
+            // Do not crash startup or fabricate health if DB is temporarily unavailable
+        }
     }
 
     public BigDecimal getRateToInr(String currency) {
@@ -55,7 +72,13 @@ public class CurrencyConversionService {
     @Scheduled(fixedDelayString = "${tradex.providers.fx.poll-interval-ms:3600000}", initialDelay = 60000)
     @SuppressWarnings("unchecked")
     public void refreshUsdInrFromFrankfurter() {
-        if (!fxEnabled) return;
+        if (!fxEnabled) {
+            providerHealthService.setEnabled("FRANKFURTER_ECB", false);
+            return;
+        }
+        if (providerHealthService.isInBackoff("FRANKFURTER_ECB")) {
+            return;
+        }
         try {
             Map<String, Object> body = restClient.get()
                     .uri(fxBaseUrl + "/latest?from=USD&to=INR")
@@ -68,10 +91,13 @@ public class CurrencyConversionService {
                     upsertRate("USD", "INR", rate, "FRANKFURTER_ECB", "DAILY_REFERENCE");
                     BigDecimal inv = BigDecimal.ONE.divide(rate, 8, RoundingMode.HALF_UP);
                     upsertRate("INR", "USD", inv, "FRANKFURTER_ECB", "DAILY_REFERENCE");
+                    providerHealthService.recordSuccess("FRANKFURTER_ECB");
+                    return;
                 }
             }
-        } catch (Exception ignored) {
-            // Retain existing cached/baseline rate gracefully when offline
+            providerHealthService.recordFailure("FRANKFURTER_ECB", "Missing USD/INR rate in response");
+        } catch (Exception ex) {
+            providerHealthService.recordFailure("FRANKFURTER_ECB", ex.getMessage());
         }
     }
 

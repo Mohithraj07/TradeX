@@ -32,6 +32,8 @@ public class MarketDataEngineService {
     private final MarketQuoteRepository quoteRepository;
     private final OhlcvCandleRepository candleRepository;
     private final CoinbaseCryptoProvider coinbaseProvider;
+    private final MarketDataProviderRegistry providerRegistry;
+    private final ProviderHealthService providerHealthService;
     private final SimpMessagingTemplate messagingTemplate;
     private final boolean simulationEnabled;
     private final SecureRandom random = new SecureRandom();
@@ -41,12 +43,16 @@ public class MarketDataEngineService {
             MarketQuoteRepository quoteRepository,
             OhlcvCandleRepository candleRepository,
             CoinbaseCryptoProvider coinbaseProvider,
+            MarketDataProviderRegistry providerRegistry,
+            ProviderHealthService providerHealthService,
             SimpMessagingTemplate messagingTemplate,
             @Value("${tradex.providers.simulation.enabled:true}") boolean simulationEnabled) {
         this.instrumentRepository = instrumentRepository;
         this.quoteRepository = quoteRepository;
         this.candleRepository = candleRepository;
         this.coinbaseProvider = coinbaseProvider;
+        this.providerRegistry = providerRegistry;
+        this.providerHealthService = providerHealthService;
         this.messagingTemplate = messagingTemplate;
         this.simulationEnabled = simulationEnabled;
     }
@@ -218,6 +224,7 @@ public class MarketDataEngineService {
         }
         if (!updated.isEmpty()) {
             quoteRepository.saveAll(updated);
+            providerHealthService.recordSuccess("SIMULATED_ENGINE");
             try {
                 messagingTemplate.convertAndSend("/topic/market/quotes", updated);
             } catch (Exception ignored) {
@@ -230,24 +237,57 @@ public class MarketDataEngineService {
     @Transactional
     public void pollLiveCryptoQuotes() {
         List<Instrument> cryptos = instrumentRepository.findByExchangeCodeIgnoreCaseOrderBySymbolAsc("CRYPTO");
+        // P1-M-1 & P1-L-1: Track attempted/succeeded counts per actual resolved provider name
+        Map<String, int[]> providerStats = new LinkedHashMap<>();
         for (Instrument c : cryptos) {
-            coinbaseProvider.fetchLatestPrice(c.getSymbol(), c.getCurrency()).ifPresent(livePrice -> {
+            var providerOpt = providerRegistry.resolveAvailableProvider(c.getExchangeCode(), c.getSymbol());
+            if (providerOpt.isEmpty()) {
+                continue;
+            }
+            var provider = providerOpt.get();
+            String providerName = provider.getProviderName();
+            int[] counts = providerStats.computeIfAbsent(providerName, k -> new int[2]);
+            counts[0]++; // attempted
+            Optional<BigDecimal> priceOpt;
+            try {
+                priceOpt = provider.fetchLatestPrice(c.getSymbol(), c.getCurrency());
+            } catch (Exception ex) {
+                log.warn("Provider {} threw exception for {}: {}", providerName, c.getSymbol(), ex.getMessage());
+                priceOpt = Optional.empty();
+            }
+            if (priceOpt.isPresent()) {
+                counts[1]++; // succeeded
+                BigDecimal livePrice = priceOpt.get();
                 quoteRepository.findByInstrumentId(c.getId()).ifPresent(q -> {
                     BigDecimal scaledLive = livePrice.setScale(6, RoundingMode.HALF_UP);
-                    // Never compute percentage change against an arbitrary static seed price
-                    if (!coinbaseProvider.getProviderName().equals(q.getSource())) {
+                    if (!providerName.equals(q.getSource())) {
                         q.setPreviousClose(scaledLive);
                         q.setDayOpen(scaledLive);
                         q.setDayHigh(scaledLive);
                         q.setDayLow(scaledLive);
                     }
-                    applyQuotePrice(q, scaledLive, "LIVE", coinbaseProvider.getProviderName());
+                    applyQuotePrice(q, scaledLive, "LIVE", providerName);
                     quoteRepository.save(q);
                     try {
                         messagingTemplate.convertAndSend("/topic/market/quotes", List.of(q));
                     } catch (Exception ignored) {}
                 });
-            });
+            }
+        }
+        for (Map.Entry<String, int[]> entry : providerStats.entrySet()) {
+            String providerName = entry.getKey();
+            int attempted = entry.getValue()[0];
+            int succeeded = entry.getValue()[1];
+            if (attempted <= 0) continue;
+            if (succeeded == attempted) {
+                providerHealthService.recordSuccess(providerName);
+            } else if (succeeded > 0) {
+                providerHealthService.recordDegraded(providerName,
+                        "Partial poll success: " + succeeded + "/" + attempted + " pairs");
+            } else {
+                providerHealthService.recordFailure(providerName,
+                        "All " + attempted + " crypto spot polls failed");
+            }
         }
     }
 
