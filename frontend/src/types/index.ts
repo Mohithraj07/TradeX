@@ -191,3 +191,88 @@ export interface MarketDataProviderDto {
   statusMessage?: string;
   rateLimitNote?: string;
 }
+
+export interface MarketMoverItem {
+  symbol: string;
+  displayName: string;
+  exchangeCode: string;
+  assetClassCode: string;
+  currency: string;
+  sector?: string;
+  lastPrice?: number;
+  previousClose?: number;
+  changeAmount?: number;
+  changePercent?: number;
+  volume?: number;
+  freshness: string;
+  source: string;
+  quoteTimestamp?: string;
+}
+
+export interface MarketMoversPayload {
+  exchangeFilter: string;
+  categoryFilter: string;
+  status: string;
+  totalEligible: number;
+  topGainers: MarketMoverItem[];
+  topLosers: MarketMoverItem[];
+  volumeLeaders: MarketMoverItem[];
+  highestMovement: MarketMoverItem[];
+  generatedAt: string;
+}
+
+export interface MarketOverviewPayload {
+  indianIndices: MarketMoverItem[];
+  usIndices: MarketMoverItem[];
+  cryptoSummary: MarketMoverItem[];
+  sessions: Record<string, { exchangeCode: string; status: string; localTime: string; tradingAllowed: boolean }>;
+  movers: MarketMoversPayload;
+  generatedAt: string;
+  disclaimer: string;
+}
+
+export interface InstrumentDetailPayload {
+  symbol: string;
+  displayName: string;
+  exchangeCode: string;
+  assetClassCode: string;
+  currency: string;
+  sector?: string;
+  industry?: string;
+  isIndex: boolean;
+  tradable: boolean;
+  lastPrice?: number;
+  previousClose?: number;
+  dayOpen?: number;
+  dayHigh?: number;
+  dayLow?: number;
+  changeAmount?: number;
+  changePercent?: number;
+  volume?: number;
+  freshness: string;
+  source: string;
+  providerCode: string;
+  quoteTimestamp?: string;
+  sessionStatus: string;
+  tradingAllowed: boolean;
+  depthSummary?: {
+    source: string;
+    liquidityTier: string;
+    bestBid: number;
+    bestAsk: number;
+    spread: number;
+    spreadBps: number;
+  };
+  performance: {
+    status: string;
+    barsAvailable: number;
+    return5dPct?: number;
+    return30dPct?: number;
+    return90dPct?: number;
+    periodHigh?: number;
+    periodLow?: number;
+  };
+  fundamentalsStatus: string;
+  candleSource: string;
+  candles: CandlePoint[];
+}

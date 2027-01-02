@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { MarketsPage } from './pages/MarketsPage';
+import { InstrumentDetailPage } from './pages/InstrumentDetailPage';
 import { TradingTerminalPage } from './pages/TradingTerminalPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { HoldingsPage } from './pages/HoldingsPage';
@@ -51,6 +52,7 @@ export function App() {
           >
             <Route index element={<DashboardPage />} />
             <Route path="markets" element={<MarketsPage />} />
+            <Route path="markets/:exchange/:symbol" element={<InstrumentDetailPage />} />
             <Route path="trading" element={<TradingTerminalPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="holdings" element={<HoldingsPage />} />

@@ -10,12 +10,16 @@ import com.tradex.execution.service.MarketDepthService;
 import com.tradex.instrument.entity.Instrument;
 import com.tradex.instrument.repository.InstrumentRepository;
 import com.tradex.market.dto.MarketDataProviderDto;
+import com.tradex.market.dto.MarketOverviewDto;
+import com.tradex.market.dto.MarketOverviewDto.InstrumentDetailDto;
+import com.tradex.market.dto.MarketOverviewDto.MarketMoversDto;
 import com.tradex.market.entity.MarketQuote;
 import com.tradex.market.entity.OhlcvCandle;
 import com.tradex.market.repository.MarketQuoteRepository;
 import com.tradex.market.repository.OhlcvCandleRepository;
 import com.tradex.market.service.MarketDataCacheService;
 import com.tradex.market.service.MarketDataProviderRegistry;
+import com.tradex.market.service.MarketIntelligenceService;
 import com.tradex.market.service.MarketSessionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -34,6 +38,7 @@ public class MarketController {
     private final MarketDepthService marketDepthService;
     private final MarketDataProviderRegistry providerRegistry;
     private final MarketDataCacheService cacheService;
+    private final MarketIntelligenceService intelligenceService;
 
     public MarketController(
             MarketSessionService sessionService,
@@ -43,7 +48,8 @@ public class MarketController {
             TechnicalIndicatorService indicatorService,
             MarketDepthService marketDepthService,
             MarketDataProviderRegistry providerRegistry,
-            MarketDataCacheService cacheService) {
+            MarketDataCacheService cacheService,
+            MarketIntelligenceService intelligenceService) {
         this.sessionService = sessionService;
         this.instrumentRepository = instrumentRepository;
         this.quoteRepository = quoteRepository;
@@ -52,6 +58,7 @@ public class MarketController {
         this.marketDepthService = marketDepthService;
         this.providerRegistry = providerRegistry;
         this.cacheService = cacheService;
+        this.intelligenceService = intelligenceService;
     }
 
     @GetMapping("/markets")
@@ -84,6 +91,26 @@ public class MarketController {
                 providerRegistry::listProviderCatalog
         );
         return ApiResponse.ok(list);
+    }
+
+    @GetMapping("/markets/overview")
+    public ApiResponse<MarketOverviewDto> overview() {
+        return ApiResponse.ok(intelligenceService.getOverview());
+    }
+
+    @GetMapping("/markets/movers")
+    public ApiResponse<MarketMoversDto> movers(
+            @RequestParam(defaultValue = "ALL") String exchange,
+            @RequestParam(defaultValue = "ALL") String category,
+            @RequestParam(defaultValue = "10") int limit) {
+        return ApiResponse.ok(intelligenceService.getMovers(exchange, category, limit));
+    }
+
+    @GetMapping("/markets/instruments/{exchange}/{symbol}/detail")
+    public ApiResponse<InstrumentDetailDto> instrumentDetail(
+            @PathVariable String exchange,
+            @PathVariable String symbol) {
+        return ApiResponse.ok(intelligenceService.getInstrumentDetail(exchange, symbol));
     }
 
     @GetMapping("/markets/indices")
