@@ -13,6 +13,7 @@ import java.util.UUID;
 
 public interface TradeRepository extends JpaRepository<Trade, UUID> {
     List<Trade> findByUserIdOrderByExecutedAtDesc(UUID userId);
+    List<Trade> findByAccountIdAndUserIdOrderByExecutedAtAsc(UUID accountId, UUID userId);
     Optional<Trade> findByIdAndUserId(UUID id, UUID userId);
 
     @Query("SELECT COALESCE(SUM(t.realizedPnlInr), 0) FROM Trade t " +

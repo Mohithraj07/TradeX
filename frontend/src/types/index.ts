@@ -276,3 +276,165 @@ export interface InstrumentDetailPayload {
   candleSource: string;
   candles: CandlePoint[];
 }
+
+export interface PortfolioSummaryAnalytics {
+  accountNumber: string;
+  baseCurrency: string;
+  initialCapitalInr: number;
+  totalEquityInr: number;
+  availableCashInr: number;
+  reservedCashInr: number;
+  investedCostBasisInr: number;
+  holdingsMarketValueInr: number;
+  realizedPnlInr: number;
+  unrealizedPnlInr: number;
+  totalPnlInr: number;
+  totalReturnPct: number;
+  totalChargesInr: number;
+  holdingsCount: number;
+  snapshotCount: number;
+  missingPriceCount: number;
+  valuationSource: string;
+  freshness: string;
+  generatedAt: string;
+  disclaimer: string;
+}
+
+export interface PortfolioSnapshotPoint {
+  snapshotDate: string;
+  totalEquityInr: number;
+  cashBalanceInr: number;
+  reservedCashInr: number;
+  holdingsValueInr: number;
+  investedValueInr: number;
+  realizedPnlInr: number;
+  unrealizedPnlInr: number;
+  totalPnlInr: number;
+  netCashflowInr: number;
+  dailyReturnPct?: number;
+  valuationSource: string;
+  reconstructed: boolean;
+  missingPriceCount: number;
+}
+
+export interface PortfolioHistoryResponse {
+  status: string;
+  fromDate: string;
+  toDate: string;
+  timezone: string;
+  pointCount: number;
+  note: string;
+  points: PortfolioSnapshotPoint[];
+  generatedAt: string;
+}
+
+export interface PeriodReturnItem {
+  period: string;
+  status: string;
+  startDate?: string;
+  endDate?: string;
+  startEquityInr?: number;
+  endEquityInr?: number;
+  netCashflowInr?: number;
+  absolutePnlInr?: number;
+  simpleReturnPct?: number;
+  twrPct?: number;
+  reason?: string;
+}
+
+export interface PortfolioReturnsResponse {
+  twrStatus: string;
+  cumulativeTwrPct?: number;
+  annualizedTwrPct?: number;
+  monthlyTwr: { month: string; returnPct: number; snapshotCount: number }[];
+  twrMethodology: string;
+  xirrStatus: string;
+  xirrPct?: number;
+  externalCashflowCount: number;
+  xirrMethodology: string;
+  cashflowNote: string;
+  periodReturns: PeriodReturnItem[];
+  generatedAt: string;
+}
+
+export interface AllocationBucket {
+  key: string;
+  label: string;
+  marketValueInr: number;
+  costBasisInr: number;
+  allocationPct: number;
+  unrealizedPnlInr: number;
+  realizedPnlInr: number;
+  returnPct: number;
+  holdingCount: number;
+}
+
+export interface AllocationResponse {
+  status: string;
+  totalPortfolioValueInr: number;
+  holdingsValueInr: number;
+  totalCashInr: number;
+  reconciledPctSum: number;
+  byAssetClass: AllocationBucket[];
+  byExchange: AllocationBucket[];
+  bySector: AllocationBucket[];
+  byInstrument: AllocationBucket[];
+  note: string;
+  generatedAt: string;
+}
+
+export interface AttributionItem {
+  key: string;
+  label: string;
+  exchangeCode?: string;
+  sector?: string;
+  assetClassCode?: string;
+  costBasisInr: number;
+  marketValueInr: number;
+  unrealizedPnlInr: number;
+  realizedPnlInr: number;
+  totalPnlInr: number;
+  holdingReturnPct: number;
+  portfolioContributionPct: number;
+  portfolioWeightPct: number;
+}
+
+export interface AttributionResponse {
+  status: string;
+  totalEquityBasisInr: number;
+  portfolioTotalPnlInr: number;
+  attributedPnlTotalInr: number;
+  totalChargesInr: number;
+  reconciliationDiffInr: number;
+  reconciliationNote: string;
+  topPositiveContributors: AttributionItem[];
+  topNegativeContributors: AttributionItem[];
+  byInstrument: AttributionItem[];
+  bySector: AttributionItem[];
+  byExchange: AttributionItem[];
+  byAssetClass: AttributionItem[];
+  generatedAt: string;
+}
+
+export interface BenchmarkSeries {
+  symbol: string;
+  displayName: string;
+  exchangeCode: string;
+  currency: string;
+  source: string;
+  freshness: string;
+  status: string;
+  periodReturnPct?: number;
+  reason?: string;
+  points: { date: string; closePrice: number; indexedValue: number; returnPct: number }[];
+}
+
+export interface BenchmarkComparisonResponse {
+  period: string;
+  portfolioStatus: string;
+  portfolioReturnPct?: number;
+  note: string;
+  portfolioSeries: { date: string; closePrice: number; indexedValue: number; returnPct: number }[];
+  benchmarks: BenchmarkSeries[];
+  generatedAt: string;
+}
